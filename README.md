@@ -70,7 +70,7 @@ Test window: days 12–29, 386 labelled red-team logons among 106,704,513 scored
 
 | Model | AP | Recall @100 alerts/day | ROC-AUC |
 |---|---:|---:|---:|
-| gbm_supervised † | 0.054 <sub>[0.026, 0.118]</sub> | 0.241 <sub>[0.151, 0.408]</sub> | 1.000 <sub>[1.000, 1.000]</sub> |
+| gbm_supervised † | 0.049 ± 0.007 <sub>[0.026, 0.118]</sub> | 0.255 ± 0.020 <sub>[0.151, 0.408]</sub> | 1.000 ± 7.8e-05 <sub>[1.000, 1.000]</sub> |
 | gbm_supervised † `{"drop": ["auth_type_code", "logon_type_code", "user_hour_ntlm"]}` | 0.016 <sub>[0.007, 0.035]</sub> | 0.070 <sub>[0.033, 0.138]</sub> | 0.999 <sub>[0.998, 0.999]</sub> |
 | gbm_supervised † `{"groups": ["event", "novelty", "history", "user_hour"]}` | 0.006 <sub>[2.4e-03, 0.020]</sub> | 0.101 <sub>[0.028, 0.199]</sub> | 0.999 <sub>[0.997, 0.999]</sub> |
 | gbm_supervised † `{"drop": ["auth_type_code", "logon_type_code", "user_hour_ntlm", "orientation_code", "src_proc_starts", "src_proc_new"]}` | 3.1e-03 <sub>[1.8e-03, 0.006]</sub> | 0.041 <sub>[0.015, 0.093]</sub> | 0.996 <sub>[0.994, 0.998]</sub> |
