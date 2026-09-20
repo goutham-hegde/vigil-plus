@@ -42,15 +42,22 @@ class _Member:
             return np.asarray(self.model.score_batch(ctx, batch), dtype=float)
         joins, expr = sql
         # Evaluate the member's SQL over this batch, keeping the batch's order.
+        # On `ctx.cursor()`, never on `ctx.con`: the runner is streaming batches
+        # off `con`, and a query on it would cut that stream short (see
+        # `Context.cursor`).
+        con = ctx.cursor()
         idx = pa.table({"_row": np.arange(batch.num_rows)}).column("_row")
         view = batch.append_column("_row", idx)
-        ctx.con.register("_ensemble_batch", view)
+        con.register("_ensemble_batch", view)
         try:
-            out = ctx.con.execute(f"""
+            out = con.execute(f"""
                 SELECT ({expr})::DOUBLE AS score FROM _ensemble_batch e {joins} ORDER BY e._row
             """).to_arrow_table()
         finally:
-            ctx.con.unregister("_ensemble_batch")
+            con.unregister("_ensemble_batch")
+        if out.num_rows != batch.num_rows:
+            raise ValueError(f"{self.name}: joins changed the row count "
+                             f"({batch.num_rows} events in, {out.num_rows} scores out)")
         return out["score"].to_numpy(zero_copy_only=False)
 
     def rank(self, ctx: Context, batch: pa.Table) -> np.ndarray:

@@ -91,6 +91,15 @@ _LABEL = re.compile(r"\blabel\b", re.IGNORECASE)
 
 
 _LOG_EVERY = 20_000_000  # events between progress lines on the single-query path
+_BATCH_ROWS = 1 << 18      # Arrow batch handed to `score_batch` (tests shrink it)
+
+
+def _day_counts(ctx: Context, a: int, b: int) -> dict[int, int]:
+    """Events per day in [a, b). Cheap: `day` is a Parquet partition column."""
+    rows = ctx.con.execute(
+        f"SELECT day, count(*) FROM ({ctx.events_sql()}) WHERE day >= {a} AND day < {b} GROUP BY day"
+    ).fetchall()
+    return {int(d): int(n) for d, n in rows}
 
 
 def _stream(ctx: Context, exp: Experiment, sink: ScoreSink, a: int, b: int, split: str = "") -> None:
@@ -102,8 +111,17 @@ def _stream(ctx: Context, exp: Experiment, sink: ScoreSink, a: int, b: int, spli
     join against cumulative tables — so the estimate below is deliberately
     based on days already done rather than on a fixed rate, and it drifts
     optimistic early on.
+
+    Every day's row count is checked against the data. DuckDB serves one result
+    at a time per connection, so a model that queried `ctx.con` from
+    `score_batch` used to end the runner's own streaming read after a single
+    batch: the run then scored the first 262144 events of each day, dropped the
+    rest without a word, and finished hours later with no red-team events and
+    NaN for every metric. Models now query `ctx.cursor()`, and this check makes
+    any future version of that failure stop on the first day instead.
     """
     t0 = time.monotonic()
+    expected = _day_counts(ctx, a, b)
     tag = f"{exp.name} {split}".strip()
     sql = exp.score_sql(ctx)
     base = ctx.events_sql()
@@ -124,6 +142,7 @@ def _stream(ctx: Context, exp: Experiment, sink: ScoreSink, a: int, b: int, spli
                 log.info("%s: %.0fM events, %.1f min elapsed", tag, sink.n_seen / 1e6,
                          (time.monotonic() - t0) / 60)
                 next_log += _LOG_EVERY
+        _check_count(exp, split, "days %d-%d" % (a, b - 1), sink.n_seen, sum(expected.values()))
         return
     joins, extra = exp.batch_columns(ctx) or ("", "")
     if _LABEL.search(joins) or _LABEL.search(extra):
@@ -131,9 +150,10 @@ def _stream(ctx: Context, exp: Experiment, sink: ScoreSink, a: int, b: int, spli
     extra = f", {extra}" if extra else ""
     ndays = b - a
     for i, day in enumerate(range(a, b), start=1):
+        seen_before = sink.n_seen
         reader = ctx.con.execute(
             f"SELECT e.*, hash(e.src_user) AS cluster {extra} FROM ({base}) e {joins} WHERE e.day = {day} ORDER BY e.key"
-        ).to_arrow_reader(1 << 18)
+        ).to_arrow_reader(_BATCH_ROWS)
         for batch in reader:
             tbl = pa.Table.from_batches([batch])
             label = tbl["label"].to_numpy()
@@ -143,9 +163,16 @@ def _stream(ctx: Context, exp: Experiment, sink: ScoreSink, a: int, b: int, spli
             if len(scores) != tbl.num_rows:
                 raise ValueError(f"{exp.name}: returned {len(scores)} scores for {tbl.num_rows} rows")
             sink.add(tbl["key"].to_numpy(), scores, label, tbl["day"].to_numpy(), cluster)
+        _check_count(exp, split, f"day {day}", sink.n_seen - seen_before, expected.get(day, 0))
         done = time.monotonic() - t0
         log.info("%s: day %d (%d/%d), %.0fM events, %.1f min elapsed, ~%.0f min left",
                  tag, day, i, ndays, sink.n_seen / 1e6, done / 60, done / i * (ndays - i) / 60)
+
+
+def _check_count(exp: Experiment, split: str, where: str, scored: int, expected: int) -> None:
+    if scored != expected:
+        raise RuntimeError(f"{exp.name} {split}: scored {scored} events on {where} but the window holds "
+                           f"{expected}; the read was cut short (see `Context.cursor`) or the joins dropped rows")
 
 
 def recompute(run_dir: Path) -> dict:
@@ -215,6 +242,9 @@ def run(experiment: str, cfg: dict, params: dict | None = None, seed: int | None
         cluster = tbl["cluster"].to_numpy() if ev.get("cluster") else None
         res = evaluate(tbl["label"].to_numpy(), tbl["score"].to_numpy(), tbl["weight"].to_numpy(),
                        tbl["day"].to_numpy(), cluster, n_boot=ev.get("n_boot", 500), seed=seed)
+        if res["n_positive"] == 0:
+            raise RuntimeError(f"{experiment} {split}: no red-team events among the {sink.n_seen} scored; "
+                               "every metric would be NaN, so the run is not recorded")
         res["events_scored"] = sink.n_seen
         res["days"] = [a, b]
         res["seconds"] = round(time.monotonic() - t1, 1)

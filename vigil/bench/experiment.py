@@ -8,6 +8,8 @@ and scores authentication events in one of two ways:
 * `score_batch(ctx, batch)` receives Arrow batches in time order, one day at a
   time, and returns one score per row. Stateful models use this, and
   `batch_columns(ctx)` can add SQL-computed columns (features) to each batch.
+  It must not query `ctx.con` — the runner is streaming the batches off that
+  connection — and uses `ctx.cursor()` when it needs SQL.
 
 Either way the model never receives the label. The runner attaches the label
 to the scores itself, rejects SQL that mentions it, and removes the column
@@ -45,6 +47,21 @@ class Context:
     run_dir: Path
     seed: int
     log: logging.Logger = field(default_factory=lambda: logging.getLogger("vigil.bench"))
+    _cursor: duckdb.DuckDBPyConnection | None = field(default=None, init=False, repr=False)
+
+    def cursor(self) -> duckdb.DuckDBPyConnection:
+        """A second connection to the same database, for querying *while scoring*.
+
+        DuckDB serves one result at a time per connection: running a query on
+        `con` silently truncates a streaming result already open on it, and the
+        runner streams every batch off `con`. So a model that issues SQL from
+        `score_batch` must issue it here instead. The cursor shares the catalog
+        but not temp tables, so anything `fit` creates for scoring must be a
+        plain table.
+        """
+        if self._cursor is None:
+            self._cursor = self.con.cursor()
+        return self._cursor
 
     @property
     def splits(self) -> dict[str, tuple[int, int]]:

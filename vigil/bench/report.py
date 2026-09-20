@@ -112,7 +112,9 @@ def render(bench: dict) -> str:
     splits = sorted({s for e in bench["experiments"] for s in e["splits"]}, key=lambda s: (s != "test", s))
     for split in splits:
         rows = [e for e in bench["experiments"] if split in e["splits"]]
-        ref = rows[0]["splits"][split]
+        # Every model scores the whole window, so the reference counts are whatever
+        # the fullest run saw; anything below that did not score the same data.
+        ref = max((e["splits"][split] for e in rows), key=lambda s: (s["events_scored"], s["n_positive"]))
         L += [f"## {split} (days {ref['days'][0]}–{ref['days'][1] - 1}, {ref['n_positive']} red-team events)", "",
               "| model | seeds | " + " | ".join(c for _, c in COLUMNS) + " |",
               "|---|---:|" + "---:|" * len(COLUMNS)]
@@ -122,6 +124,12 @@ def render(bench: dict) -> str:
             name += f" `{json.dumps(e['params'])}`" if e["params"] else ""
             cells = [_cell(e["splits"][split]["metrics"][k]) for k, _ in COLUMNS]
             L.append(f"| {name} | {len(e['seeds'])} | " + " | ".join(cells) + " |")
+        odd = [e for e in rows if e["splits"][split]["events_scored"] != ref["events_scored"]]
+        if odd:
+            L += ["", "**Not comparable.** " + "; ".join(
+                f"`{e['experiment']}` scored {e['splits'][split]['events_scored']:,} events"
+                for e in odd) + f", against {ref['events_scored']:,} for the rest of the table. "
+                "Those runs saw a different slice of the window, so their numbers mean nothing here."]
         L += _control_note(rows, split)
         L.append("")
     if any(e["supervised"] for e in bench["experiments"]):

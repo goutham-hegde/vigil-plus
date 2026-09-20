@@ -49,13 +49,15 @@ class FirstSeenEdge(Experiment):
     """
 
     def fit(self, ctx: Context) -> None:
+        # Plain tables, not TEMP: a temp table is visible only on the connection that
+        # created it, and inside an ensemble this member is scored on `ctx.cursor()`.
         edges = f"(SELECT * FROM auth_edges_hourly WHERE {ctx.user_filter_sql})"
         ctx.con.execute(f"""
-            CREATE OR REPLACE TEMP TABLE fse_dst AS
+            CREATE OR REPLACE TABLE fse_dst AS
             SELECT src_user, dst_comp, min(hour) AS first_hour FROM {edges} GROUP BY ALL
         """)
         ctx.con.execute(f"""
-            CREATE OR REPLACE TEMP TABLE fse_src AS
+            CREATE OR REPLACE TABLE fse_src AS
             SELECT src_user, src_comp, min(hour) AS first_hour FROM {edges} GROUP BY ALL
         """)
 
