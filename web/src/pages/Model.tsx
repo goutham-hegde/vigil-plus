@@ -1,8 +1,10 @@
 import { BrainCircuit } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { BenchmarkPanel } from '../components/benchmarks'
 import { BarList, ConfusionMatrix } from '../components/charts'
-import { Card, CardHeader, Empty, Mono, PageHeader, Skeleton, Stat } from '../components/ui'
+import { Card, CardHeader, Empty, Mono, PageHeader, Segmented, Skeleton, Stat } from '../components/ui'
 import { api } from '../lib/api'
+import { navigate } from '../lib/router'
 import { compact, duration, num, pct, THREAT_LABEL } from '../lib/format'
 import type { ModelInfo } from '../lib/types'
 
@@ -15,7 +17,14 @@ const SCENARIO_NAMES: Record<string, string> = {
   dns_tunnel: 'DNS tunnelling (held out)',
 }
 
-export default function Model() {
+type Tab = 'engine' | 'benchmark'
+
+const DESCRIPTION: Record<Tab, string> = {
+  engine: 'How the detector was trained and how it scored on a held-out simulation run it never saw: different day, attackers, victims and timings.',
+  benchmark: 'The same pipeline measured on a real enterprise red-team exercise, where the attack is 1 event in 276,000 and the honest result is a negative one.',
+}
+
+export default function Model({ tab }: { tab?: string }) {
   const [info, setInfo] = useState<ModelInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -25,24 +34,43 @@ export default function Model() {
   if (error) return <Empty icon={BrainCircuit} title="Could not load the model card" body={error} />
   if (!info) return <div className="space-y-4"><Skeleton className="h-8 w-40" /><Skeleton className="h-24" /><Skeleton className="h-96" /></div>
 
-  const { meta, metrics } = info
-  const header = (
-    <PageHeader
-      title="Model"
-      description="How the detector was trained and how it scored on a held-out simulation run it never saw: different day, attackers, victims and timings."
-    />
+  const bench = info.benchmarks
+  const on: Tab = bench && tab === 'benchmark' ? 'benchmark' : 'engine'
+  return (
+    <div>
+      <PageHeader
+        title="Model"
+        description={DESCRIPTION[on]}
+        actions={
+          bench && (
+            <Segmented
+              label="Evaluation"
+              value={on}
+              onChange={(next) => navigate(next === 'benchmark' ? '/model/benchmark' : '/model')}
+              options={[
+                { value: 'engine' as Tab, label: 'Simulation engine' },
+                { value: 'benchmark' as Tab, label: `${bench.data.toUpperCase()} benchmark` },
+              ]}
+            />
+          )
+        }
+      />
+      {on === 'benchmark' && bench ? <BenchmarkPanel bench={bench} /> : <EngineReport info={info} />}
+    </div>
   )
+}
+
+function EngineReport({ info }: { info: ModelInfo }) {
+  const { meta, metrics } = info
   if (!metrics) {
-    return <div>{header}<Empty icon={BrainCircuit} title="No evaluation report" body="Run `python -m vigil.train` to produce models/metrics.json." /></div>
+    return <Empty icon={BrainCircuit} title="No evaluation report" body="Run `python -m vigil.train` to produce models/metrics.json." />
   }
   const ev = metrics.event_level
   const pl = metrics.pipeline
   const perClass = Object.entries(ev.per_class)
 
   return (
-    <div>
-      {header}
-
+    <>
       <Card className="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 lg:divide-x lg:divide-line max-lg:[&>*]:border-b max-lg:[&>*]:border-line">
         <Stat label="Macro F1 (events)" value={ev.macro_f1.toFixed(3)} sub="6 classes, held-out run" />
         <Stat label="Malicious precision" value={pct(ev.malicious_precision, 1)} sub={`Recall ${pct(ev.malicious_recall, 1)}`} />
@@ -171,6 +199,6 @@ export default function Model() {
           <li>Analyst verdicts are written to <Mono>data/feedback.jsonl</Mono>, but retraining from them is a manual step.</li>
         </ul>
       </Card>
-    </div>
+    </>
   )
 }

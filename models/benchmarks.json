@@ -1,0 +1,1231 @@
+{
+ "data": "lanl",
+ "experiments": [
+  {
+   "experiment": "first_seen_edge",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "supervised": false,
+   "runs": [
+    "first_seen_edge__lanl__f5f78184"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.0007457577958318317,
+       "std": null,
+       "lo": 0.0003959318275269719,
+       "hi": 0.0012637010165350662
+      },
+      "roc_auc": {
+       "mean": 0.9177040045717348,
+       "std": null,
+       "lo": 0.8782137360113951,
+       "hi": 0.9613268326586222
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.0002514608707002238,
+       "std": null,
+       "lo": 0.0001452950686566438,
+       "hi": 0.00039570187487571217
+      },
+      "recall@100/day": {
+       "mean": 0.0005029217414004476,
+       "std": null,
+       "lo": 0.0002905901373132876,
+       "hi": 0.0007914037497514243
+      },
+      "recall@500/day": {
+       "mean": 0.0025146087070022378,
+       "std": null,
+       "lo": 0.001452950686566438,
+       "hi": 0.003957018748757121
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.00023034319371226656,
+       "std": null,
+       "lo": 8.706624062030432e-05,
+       "hi": 0.00048011347989104043
+      },
+      "roc_auc": {
+       "mean": 0.8890449544679206,
+       "std": null,
+       "lo": 0.80816424348115,
+       "hi": 0.9345521028490339
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.0001633371262447852,
+       "std": null,
+       "lo": 7.598361099812947e-05,
+       "hi": 0.00033648866291602006
+      },
+      "recall@100/day": {
+       "mean": 0.0003266742524895704,
+       "std": null,
+       "lo": 0.00015196722199625894,
+       "hi": 0.0006729773258320401
+      },
+      "recall@500/day": {
+       "mean": 0.0016333712624478523,
+       "std": null,
+       "lo": 0.0007598361099812949,
+       "hi": 0.0033648866291602006
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "gbm_density_ratio",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "supervised": false,
+   "runs": [
+    "gbm_density_ratio__lanl__f5f78184"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.0002724215067259233,
+       "std": null,
+       "lo": 0.00011401236881741788,
+       "hi": 0.0008906008807283591
+      },
+      "roc_auc": {
+       "mean": 0.9071521585183321,
+       "std": null,
+       "lo": 0.8615345726554589,
+       "hi": 0.9447080100458932
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.03383458646616541,
+       "std": null,
+       "lo": 0.009005681818181817,
+       "hi": 0.12072393216080402
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.011278195488721804,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.028024952919020706
+      },
+      "recall@50/day": {
+       "mean": 0.0037593984962406013,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.013058397271952259
+      },
+      "recall@100/day": {
+       "mean": 0.0037593984962406013,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.015297885408440817
+      },
+      "recall@500/day": {
+       "mean": 0.011278195488721804,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.026146762863109924
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 6.988510345361324e-06,
+       "std": null,
+       "lo": 4.3041436289042715e-06,
+       "hi": 1.1350971849924066e-05
+      },
+      "roc_auc": {
+       "mean": 0.7531808816802703,
+       "std": null,
+       "lo": 0.7119238794076462,
+       "hi": 0.7916485263799017
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@100/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@500/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "gbm_supervised",
+   "params": {
+    "drop": [
+     "auth_type_code",
+     "logon_type_code",
+     "user_hour_ntlm",
+     "orientation_code",
+     "src_proc_starts",
+     "src_proc_new"
+    ]
+   },
+   "seeds": [
+    0
+   ],
+   "supervised": true,
+   "runs": [
+    "gbm_supervised__lanl__a37f4de7"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.04688601880475601,
+       "std": null,
+       "lo": 0.024260880177473253,
+       "hi": 0.1384393742325501
+      },
+      "roc_auc": {
+       "mean": 0.9997218182464611,
+       "std": null,
+       "lo": 0.9995060314065518,
+       "hi": 0.9998567455137469
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.924812030075188,
+       "std": null,
+       "lo": 0.8303605636664442,
+       "hi": 0.9954246962714705
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.40225563909774437,
+       "std": null,
+       "lo": 0.22670518294583308,
+       "hi": 0.7163878486252094
+      },
+      "recall@50/day": {
+       "mean": 0.011278195488721804,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0700022429754088
+      },
+      "recall@100/day": {
+       "mean": 0.011278195488721804,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.15703976280777765
+      },
+      "recall@500/day": {
+       "mean": 0.20676691729323307,
+       "std": null,
+       "lo": 0.03777350562866656,
+       "hi": 0.4913210227272726
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.0030674592730417427,
+       "std": null,
+       "lo": 0.0017905091380847134,
+       "hi": 0.006014832683466545
+      },
+      "roc_auc": {
+       "mean": 0.9964667767829076,
+       "std": null,
+       "lo": 0.9943961668588859,
+       "hi": 0.9981681354182202
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.5595854922279793,
+       "std": null,
+       "lo": 0.42879537953795377,
+       "hi": 0.7508631709770965
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.15284974093264247,
+       "std": null,
+       "lo": 0.0679152160350969,
+       "hi": 0.2863095686215462
+      },
+      "recall@50/day": {
+       "mean": 0.02072538860103627,
+       "std": null,
+       "lo": 0.0038551549652118913,
+       "hi": 0.05259894815615514
+      },
+      "recall@100/day": {
+       "mean": 0.04145077720207254,
+       "std": null,
+       "lo": 0.014883636061272382,
+       "hi": 0.09260776375327458
+      },
+      "recall@500/day": {
+       "mean": 0.09844559585492228,
+       "std": null,
+       "lo": 0.0450766129032258,
+       "hi": 0.23029336734693878
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "gbm_supervised",
+   "params": {
+    "drop": [
+     "auth_type_code",
+     "logon_type_code",
+     "user_hour_ntlm"
+    ]
+   },
+   "seeds": [
+    0
+   ],
+   "supervised": true,
+   "runs": [
+    "gbm_supervised__lanl__280b2584"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.12067858801408259,
+       "std": null,
+       "lo": 0.05890604880137874,
+       "hi": 0.28288834877670044
+      },
+      "roc_auc": {
+       "mean": 0.9998160379471307,
+       "std": null,
+       "lo": 0.9996489234149173,
+       "hi": 0.9999450559313723
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.9548872180451128,
+       "std": null,
+       "lo": 0.8853644561180447,
+       "hi": 1.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.650375939849624,
+       "std": null,
+       "lo": 0.2947803592966419,
+       "hi": 0.8529411764705882
+      },
+      "recall@50/day": {
+       "mean": 0.06015037593984962,
+       "std": null,
+       "lo": 0.02333898701602527,
+       "hi": 0.13801818950930622
+      },
+      "recall@100/day": {
+       "mean": 0.11654135338345864,
+       "std": null,
+       "lo": 0.048438740635896024,
+       "hi": 0.27016408002991765
+      },
+      "recall@500/day": {
+       "mean": 0.5037593984962406,
+       "std": null,
+       "lo": 0.31572347590088956,
+       "hi": 0.7364155438711797
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.016267715866592192,
+       "std": null,
+       "lo": 0.007021727408601749,
+       "hi": 0.034967732320842534
+      },
+      "roc_auc": {
+       "mean": 0.9988840950283434,
+       "std": null,
+       "lo": 0.9982826101265029,
+       "hi": 0.9993042166607303
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.772020725388601,
+       "std": null,
+       "lo": 0.65278720196023,
+       "hi": 0.8554200209214535
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.3082901554404145,
+       "std": null,
+       "lo": 0.17930352798053528,
+       "hi": 0.46797122165046695
+      },
+      "recall@50/day": {
+       "mean": 0.04922279792746114,
+       "std": null,
+       "lo": 0.022027410288198632,
+       "hi": 0.09459115530835745
+      },
+      "recall@100/day": {
+       "mean": 0.06994818652849741,
+       "std": null,
+       "lo": 0.03294232567459257,
+       "hi": 0.13788204946824079
+      },
+      "recall@500/day": {
+       "mean": 0.25129533678756477,
+       "std": null,
+       "lo": 0.13752039254599888,
+       "hi": 0.40710161976291726
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "gbm_supervised",
+   "params": {
+    "groups": [
+     "event",
+     "novelty",
+     "history",
+     "user_hour"
+    ]
+   },
+   "seeds": [
+    0
+   ],
+   "supervised": true,
+   "runs": [
+    "gbm_supervised__lanl__21557ca5"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.2431051379779992,
+       "std": null,
+       "lo": 0.16919350091976645,
+       "hi": 0.35372856741895214
+      },
+      "roc_auc": {
+       "mean": 0.999900447905018,
+       "std": null,
+       "lo": 0.9998112664855294,
+       "hi": 0.9999723262140757
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.9924812030075187,
+       "std": null,
+       "lo": 0.9714715189873417,
+       "hi": 1.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.793233082706767,
+       "std": null,
+       "lo": 0.6129765282070825,
+       "hi": 0.9382725851370499
+      },
+      "recall@50/day": {
+       "mean": 0.05263157894736842,
+       "std": null,
+       "lo": 0.010060126582278481,
+       "hi": 0.11713280404186212
+      },
+      "recall@100/day": {
+       "mean": 0.11654135338345864,
+       "std": null,
+       "lo": 0.056808235884927186,
+       "hi": 0.2490586529959872
+      },
+      "recall@500/day": {
+       "mean": 0.5639097744360902,
+       "std": null,
+       "lo": 0.4276798423543646,
+       "hi": 0.7909316770186333
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.005702384043362047,
+       "std": null,
+       "lo": 0.002426359615880832,
+       "hi": 0.01982876498707335
+      },
+      "roc_auc": {
+       "mean": 0.9985109702036924,
+       "std": null,
+       "lo": 0.9974370511525429,
+       "hi": 0.9993445491126177
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.772020725388601,
+       "std": null,
+       "lo": 0.680405127245509,
+       "hi": 0.8721382783882784
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.24093264248704663,
+       "std": null,
+       "lo": 0.0852676722027643,
+       "hi": 0.46802774850720047
+      },
+      "recall@50/day": {
+       "mean": 0.06994818652849741,
+       "std": null,
+       "lo": 0.013914394585789637,
+       "hi": 0.12226418864908073
+      },
+      "recall@100/day": {
+       "mean": 0.10103626943005181,
+       "std": null,
+       "lo": 0.02845487310168536,
+       "hi": 0.19895326875607747
+      },
+      "recall@500/day": {
+       "mean": 0.20466321243523317,
+       "std": null,
+       "lo": 0.10305571810045,
+       "hi": 0.39743911588180975
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "gbm_supervised",
+   "params": {},
+   "seeds": [
+    0,
+    1
+   ],
+   "supervised": true,
+   "runs": [
+    "gbm_supervised__lanl__f5f78184",
+    "gbm_supervised__lanl__1a296ca6"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.4378372260267125,
+       "std": 0.0010931519786021293,
+       "lo": 0.3191582163352888,
+       "hi": 0.5611287879149826
+      },
+      "roc_auc": {
+       "mean": 0.999962954214222,
+       "std": 4.241707921218107e-07,
+       "lo": 0.9999247926208014,
+       "hi": 0.9999914984404958
+      },
+      "tpr@fpr=0.001": {
+       "mean": 1.0,
+       "std": 0.0,
+       "lo": 1.0,
+       "hi": 1.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.8740601503759399,
+       "std": 0.013291480849371214,
+       "lo": 0.7337124162642157,
+       "hi": 1.0
+      },
+      "recall@50/day": {
+       "mean": 0.11466165413533834,
+       "std": 0.007974888509622717,
+       "lo": 0.0695531914893617,
+       "hi": 0.19026153846153837
+      },
+      "recall@100/day": {
+       "mean": 0.21052631578947367,
+       "std": 0.0,
+       "lo": 0.12945296085907712,
+       "hi": 0.3394455484896661
+      },
+      "recall@500/day": {
+       "mean": 0.744360902255639,
+       "std": 0.010633184679496954,
+       "lo": 0.5722540944581985,
+       "hi": 0.9267259538165828
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.048614459167562796,
+       "std": 0.007076786752640384,
+       "lo": 0.026012192406363557,
+       "hi": 0.1177996562657526
+      },
+      "roc_auc": {
+       "mean": 0.9997133733552575,
+       "std": 7.807360065879382e-05,
+       "lo": 0.9996415523553867,
+       "hi": 0.9999088168880703
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.9572538860103627,
+       "std": 0.0054956485584446895,
+       "lo": 0.925992252325498,
+       "hi": 0.9936947255198789
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.522020725388601,
+       "std": 0.03846953990911267,
+       "lo": 0.3210406403940887,
+       "hi": 0.7846354359513618
+      },
+      "recall@50/day": {
+       "mean": 0.133419689119171,
+       "std": 0.012823179969704236,
+       "lo": 0.08134050166859086,
+       "hi": 0.24339928698752225
+      },
+      "recall@100/day": {
+       "mean": 0.2551813471502591,
+       "std": 0.020150711380963804,
+       "lo": 0.15052234951638652,
+       "hi": 0.4081219312602291
+      },
+      "recall@500/day": {
+       "mean": 0.4494818652849741,
+       "std": 0.01648694567533399,
+       "lo": 0.27368021346469623,
+       "hi": 0.7087089332639048
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "graph_embed",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "supervised": false,
+   "runs": [
+    "graph_embed__lanl__f5f78184"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 6.42983346527505e-05,
+       "std": null,
+       "lo": 3.4164847799317735e-05,
+       "hi": 0.00011622684485259103
+      },
+      "roc_auc": {
+       "mean": 0.7713975565325437,
+       "std": null,
+       "lo": 0.7111579331081216,
+       "hi": 0.8257965073798053
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.0001976550208328392,
+       "std": null,
+       "lo": 8.85323929072388e-05,
+       "hi": 0.0003739327376926927
+      },
+      "recall@100/day": {
+       "mean": 0.0003953100416656784,
+       "std": null,
+       "lo": 0.0001770647858144776,
+       "hi": 0.0007478654753853854
+      },
+      "recall@500/day": {
+       "mean": 0.001976550208328392,
+       "std": null,
+       "lo": 0.0008853239290723881,
+       "hi": 0.0037393273769269265
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 1.2062742220006036e-05,
+       "std": null,
+       "lo": 4.574194981489359e-06,
+       "hi": 2.9691975839786063e-05
+      },
+      "roc_auc": {
+       "mean": 0.7341413254520479,
+       "std": null,
+       "lo": 0.6401182021077593,
+       "hi": 0.8129109125090667
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 5.545558356465361e-05,
+       "std": null,
+       "lo": 2.6324394321092415e-05,
+       "hi": 0.00012920833237222432
+      },
+      "recall@100/day": {
+       "mean": 0.00011091116712930722,
+       "std": null,
+       "lo": 5.264878864218483e-05,
+       "hi": 0.00025841666474444864
+      },
+      "recall@500/day": {
+       "mean": 0.0005545558356465361,
+       "std": null,
+       "lo": 0.00026324394321092416,
+       "hi": 0.001292083323722243
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "iforest",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "supervised": false,
+   "runs": [
+    "iforest__lanl__f5f78184"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.0022104713631420476,
+       "std": null,
+       "lo": 0.0009117276672968388,
+       "hi": 0.01845489931025595
+      },
+      "roc_auc": {
+       "mean": 0.9963728756222648,
+       "std": null,
+       "lo": 0.9930773738296798,
+       "hi": 0.9985062334690785
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.15789473684210525,
+       "std": null,
+       "lo": 0.007281430923673448,
+       "hi": 0.7175640331890332
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.26314372405514874
+      },
+      "recall@50/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@100/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@500/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.06410714285714285
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.00041285976827265715,
+       "std": null,
+       "lo": 0.00011757919211143511,
+       "hi": 0.0014860887305627442
+      },
+      "roc_auc": {
+       "mean": 0.9576426897429351,
+       "std": null,
+       "lo": 0.9359897509853145,
+       "hi": 0.9719543925195572
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.24611398963730569,
+       "std": null,
+       "lo": 0.018998772681330316,
+       "hi": 0.38900429722316715
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.11927370334602054
+      },
+      "recall@50/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@100/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0027401218999579652
+      },
+      "recall@500/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.08412802830959078
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "ntlm_only",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "supervised": false,
+   "runs": [
+    "ntlm_only__lanl__f5f78184"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.00035308203449584927,
+       "std": null,
+       "lo": 0.0002128162536831134,
+       "hi": 0.0005689818693962593
+      },
+      "roc_auc": {
+       "mean": 0.9817028430929507,
+       "std": null,
+       "lo": 0.975574527636621,
+       "hi": 0.9871528474345541
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.00020569021322336157,
+       "std": null,
+       "lo": 0.00015709608942987164,
+       "hi": 0.00027716776780582216
+      },
+      "recall@100/day": {
+       "mean": 0.00041138042644672313,
+       "std": null,
+       "lo": 0.0003141921788597433,
+       "hi": 0.0005543355356116443
+      },
+      "recall@500/day": {
+       "mean": 0.0020569021322336158,
+       "std": null,
+       "lo": 0.0015709608942987166,
+       "hi": 0.0027716776780582213
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 0.00011019485076020173,
+       "std": null,
+       "lo": 6.268676192516257e-05,
+       "hi": 0.00018201184316137862
+      },
+      "roc_auc": {
+       "mean": 0.9835803123139454,
+       "std": null,
+       "lo": 0.9786678874177027,
+       "hi": 0.9877525509069693
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.00020369634008009964,
+       "std": null,
+       "lo": 0.00015976924866312138,
+       "hi": 0.00026701656901773166
+      },
+      "recall@100/day": {
+       "mean": 0.0004073926801601993,
+       "std": null,
+       "lo": 0.00031953849732624276,
+       "hi": 0.0005340331380354633
+      },
+      "recall@500/day": {
+       "mean": 0.0020369634008009963,
+       "std": null,
+       "lo": 0.0015976924866312138,
+       "hi": 0.0026701656901773167
+      }
+     }
+    }
+   }
+  },
+  {
+   "experiment": "random",
+   "params": {},
+   "seeds": [
+    0
+   ],
+   "supervised": false,
+   "runs": [
+    "random__lanl__f5f78184"
+   ],
+   "splits": {
+    "val": {
+     "n_positive": 266,
+     "events_scored": 20628800,
+     "days": [
+      8,
+      12
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 1.3353723800264066e-05,
+       "std": null,
+       "lo": 8.287238777474895e-06,
+       "hi": 2.0065680123238024e-05
+      },
+      "roc_auc": {
+       "mean": 0.4943546640226545,
+       "std": null,
+       "lo": 0.45916554512362623,
+       "hi": 0.5319521394319936
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@100/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@500/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      }
+     }
+    },
+    "test": {
+     "n_positive": 386,
+     "events_scored": 106704513,
+     "days": [
+      12,
+      30
+     ],
+     "metrics": {
+      "ap": {
+       "mean": 3.834840081558648e-06,
+       "std": null,
+       "lo": 2.204240497477625e-06,
+       "hi": 6.104604377930698e-06
+      },
+      "roc_auc": {
+       "mean": 0.5126809094699265,
+       "std": null,
+       "lo": 0.46074495873694743,
+       "hi": 0.5514868566392045
+      },
+      "tpr@fpr=0.001": {
+       "mean": 0.0025906735751295338,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.010186795962658018
+      },
+      "tpr@fpr=0.0001": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@50/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@100/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      },
+      "recall@500/day": {
+       "mean": 0.0,
+       "std": null,
+       "lo": 0.0,
+       "hi": 0.0
+      }
+     }
+    }
+   }
+  }
+ ],
+ "published": [
+  {
+   "work": "Tuor et al. 2017, arXiv:1712.00557",
+   "metric": "ROC-AUC",
+   "value": "0.98",
+   "notes": "Event-level (log line) red-team detection with a character-based RNN language model, the same granularity as this benchmark. Trained online over the stream rather than on a fixed earlier window, and reports ROC-AUC without average precision, which flatters any model at this class imbalance. Their comparisons are against Isolation Forest and PCA."
+  },
+  {
+   "work": "Euler (King & Huang), NDSS 2022, Table VI, GCN+GRU",
+   "metric": "ROC-AUC / AP / TPR at FPR",
+   "value": "0.9912 / 0.0523 / 86.10% at 0.5698%",
+   "notes": "Edge-level link detection on hourly graph snapshots, not per-event scoring, so the positives and negatives being counted are different objects. Trained on all snapshots before the first red-team edge (roughly the first two days), where this benchmark trains on days 0-7. Note the AP of 0.05 next to an AUC of 0.99: the same gap this report warns about."
+  },
+  {
+   "work": "Euler (King & Huang), NDSS 2022, Table VI, SAGE+GRU",
+   "metric": "ROC-AUC / AP / TPR at FPR",
+   "value": "0.9847 / 0.0200 / 86.30% at 1.6542%",
+   "notes": "Their best link *prediction* configuration. The prediction test scores each true edge against an equal number of randomly sampled negative edges, so its base rate is nothing like a real event stream, where positives are about 1 in 1.5 million."
+  },
+  {
+   "work": "Unknown Authentication rule, as reported in Euler Table VI",
+   "metric": "TPR at FPR",
+   "value": "72.00% at 4.400%",
+   "notes": "Flags any edge absent from the training data: the same idea as this benchmark's `first_seen_edge` baseline, and the most directly comparable row here, though still edge-level rather than per-event."
+  },
+  {
+   "work": "Bowman et al., cited as GL-GV in Euler Table VI",
+   "metric": "TPR at FPR",
+   "value": "85.00% at 0.900%",
+   "notes": "Graph-learning baseline reported by Euler rather than measured here; edge-level, and the training window is the pre-attack period."
+  }
+ ]
+}

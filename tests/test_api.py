@@ -78,3 +78,23 @@ def test_ingest_accepts_raw_events(client):
     assert client.post("/api/ingest", json=body).json() == {"accepted": 1}
     bad = [{"layer": "kernel", "kind": "auth", "src_ip": "a", "dst_ip": "b"}]
     assert client.post("/api/ingest", json=bad).status_code == 422
+
+
+def test_model_card_serves_the_benchmark_report(detector, env, tmp_path, monkeypatch):
+    """`/api/model` carries `models/benchmarks.json`, and works without it."""
+    bench = {"data": "lanl", "published": [],
+             "experiments": [{"experiment": "ntlm_only", "params": {}, "seeds": [0], "supervised": False,
+                              "runs": ["ntlm_only__lanl__deadbeef"],
+                              "splits": {"test": {"n_positive": 386, "events_scored": 106704513, "days": [12, 30],
+                                                  "metrics": {"ap": {"mean": 1.1e-04, "std": None,
+                                                                     "lo": 6.3e-05, "hi": 1.8e-04}}}}}]}
+    monkeypatch.setattr("vigil.api.MODEL_DIR", tmp_path)
+    runtime = Runtime(detector, env, speed=60, feedback_path=tmp_path / "feedback.jsonl")
+
+    with TestClient(create_app(runtime, start_loop=False)) as c:
+        assert c.get("/api/model").json()["benchmarks"] is None
+
+    (tmp_path / "benchmarks.json").write_text(json.dumps(bench))
+    with TestClient(create_app(runtime, start_loop=False)) as c:
+        served = c.get("/api/model").json()["benchmarks"]
+    assert served == bench

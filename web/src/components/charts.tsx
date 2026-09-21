@@ -293,3 +293,111 @@ export function ConfusionMatrix({ labels, matrix }: { labels: string[]; matrix: 
     </div>
   )
 }
+
+/**
+ * Recall at a daily alert budget, one row per model, on a log scale.
+ *
+ * The budgets are ordered, so they get three steps of one hue rather than
+ * categorical slots (which belong to the telemetry layers). Exact zeros are the
+ * point of this metric — a model can rank positives above the bulk and still put
+ * none of them in an analyst's queue — so they sit on their own rail left of the
+ * log axis instead of being dropped or silently clamped.
+ */
+const BUDGET_RAMP = ['#6da7ec', '#256abf', '#0d366b'] // ordinal, light→dark; checked with the palette validator
+
+export interface BudgetRow {
+  key: string
+  label: ReactNode
+  name: string
+  values: (number | null)[]
+}
+
+function decade(v: number): string {
+  if (v >= 1) return '1'
+  if (v >= 0.001) return String(v)
+  return `1e${Math.round(Math.log10(v))}`
+}
+
+export function AlertBudgetChart({ rows, budgets }: { rows: BudgetRow[]; budgets: number[] }) {
+  const [hover, setHover] = useState<string | null>(null)
+  const positive = rows.flatMap((r) => r.values).filter((v): v is number => v !== null && v > 0)
+  const lo = 10 ** Math.floor(Math.log10(Math.min(...positive, 1e-4)))
+  const span = Math.log10(1) - Math.log10(lo)
+  const x = (v: number) => ((Math.log10(v) - Math.log10(lo)) / span) * 100
+  const ticks: number[] = []
+  for (let e = Math.log10(lo); e <= 0; e++) ticks.push(10 ** e)
+
+  return (
+    <div>
+      <ul className="space-y-0.5" onPointerLeave={() => setHover(null)}>
+        {rows.map((r) => (
+          <li
+            key={r.key}
+            className={clsx('grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-2 rounded-md py-1',
+              'sm:grid-cols-[minmax(84px,150px)_40px_minmax(0,1fr)]', hover === r.key && 'bg-subtle')}
+            onPointerEnter={() => setHover(r.key)}
+          >
+            <span className="col-span-2 truncate text-xs text-ink-2 sm:col-span-1" title={r.name}>{r.label}</span>
+            <span className="relative flex h-5 items-center justify-center gap-1">
+              {r.values.map((v, i) =>
+                v !== 0 ? null : (
+                  <span
+                    key={budgets[i]}
+                    tabIndex={0}
+                    onFocus={() => setHover(r.key)}
+                    className="size-2.5 shrink-0 rounded-full border-[1.5px]"
+                    style={{ borderColor: BUDGET_RAMP[i] }}
+                    title={`${r.name}: nothing caught at ${budgets[i]} alerts/day`}
+                    aria-label={`${r.name}, ${budgets[i]} alerts per day: recall 0`}
+                  />
+                ),
+              )}
+            </span>
+            <span className="relative h-5">
+              {ticks.map((t) => (
+                <span key={t} className="absolute inset-y-0 w-px bg-grid" style={{ left: `${x(t)}%` }} aria-hidden />
+              ))}
+              {r.values.map((v, i) =>
+                v === null || v === 0 ? null : (
+                  <span
+                    key={budgets[i]}
+                    tabIndex={0}
+                    onFocus={() => setHover(r.key)}
+                    className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_var(--color-surface)] focus-visible:outline-2"
+                    style={{ left: `${x(v)}%`, background: BUDGET_RAMP[i] }}
+                    title={`${r.name}: recall ${v.toExponential(1)} at ${budgets[i]} alerts/day`}
+                    aria-label={`${r.name}, ${budgets[i]} alerts per day: recall ${v.toExponential(1)}`}
+                  />
+                ),
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-1 grid grid-cols-[40px_minmax(0,1fr)] gap-x-2 border-t border-line pt-1.5 sm:grid-cols-[minmax(84px,150px)_40px_minmax(0,1fr)]">
+        <span className="hidden sm:block" />
+        <span className="tnum text-center text-[10px] text-ink-3">0</span>
+        <span className="relative block h-3.5">
+          {ticks.map((t, i) => (
+            <span
+              key={t}
+              className="tnum absolute top-0 text-[10px] text-ink-3"
+              style={{ left: `${x(t)}%`, transform: i === ticks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)' }}
+            >
+              {decade(t)}
+            </span>
+          ))}
+        </span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <Legend items={budgets.map((b, i) => ({ label: `${b}/day`, color: BUDGET_RAMP[i], shape: 'dot' as const }))} />
+        <p className="text-[11px] text-ink-3">
+          <span className="mr-1 inline-block size-2 rounded-full border-[1.5px] border-ink-3 align-[-1px]" />
+          hollow: nothing caught inside that budget
+        </p>
+      </div>
+    </div>
+  )
+}

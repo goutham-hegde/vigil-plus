@@ -203,6 +203,44 @@ export interface ScenarioStats {
   detectors: Record<string, number>
 }
 
+/** One metric of one benchmark run group: the mean over seeds, their spread, and the bootstrap interval. */
+export interface MetricCell {
+  mean: number
+  std: number | null
+  lo: number | null
+  hi: number | null
+}
+
+export interface BenchmarkSplit {
+  n_positive: number
+  events_scored: number
+  days: [number, number]
+  metrics: Record<string, MetricCell>
+}
+
+export interface BenchmarkExperiment {
+  experiment: string
+  params: Record<string, unknown>
+  seeds: number[]
+  supervised: boolean
+  runs: string[]
+  splits: Record<string, BenchmarkSplit>
+}
+
+export interface PublishedBaseline {
+  work: string
+  metric: string
+  value: string
+  notes: string
+}
+
+/** `models/benchmarks.json`, written by `python -m vigil.bench report`. */
+export interface Benchmarks {
+  data: string
+  experiments: BenchmarkExperiment[]
+  published: PublishedBaseline[]
+}
+
 export interface ModelInfo {
   meta: {
     version: string
@@ -243,5 +281,6 @@ export interface ModelInfo {
     }
     feature_importance: { feature: string; label: string; gain: number }[]
   }
+  benchmarks: Benchmarks | null
   features: { name: string; label: string; kind: string }[]
 }

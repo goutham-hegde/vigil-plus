@@ -5,17 +5,16 @@ export type Route =
   | { page: 'alerts'; id?: string }
   | { page: 'incidents'; id?: string }
   | { page: 'simulate' }
-  | { page: 'model' }
+  | { page: 'model'; id?: string }
 
 function parse(hash: string): Route {
   const [page, id] = hash.replace(/^#\/?/, '').split('/')
   switch (page) {
     case 'alerts':
-      return { page, id: id || undefined }
     case 'incidents':
+    case 'model':
       return { page, id: id || undefined }
     case 'simulate':
-    case 'model':
       return { page }
     default:
       return { page: 'overview' }

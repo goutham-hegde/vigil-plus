@@ -49,7 +49,7 @@ export default function App() {
               {route.page === 'alerts' && <Alerts selected={route.id} />}
               {route.page === 'incidents' && <Incidents selected={route.id} />}
               {route.page === 'simulate' && <Simulate />}
-              {route.page === 'model' && <Model />}
+              {route.page === 'model' && <Model tab={route.id} />}
             </motion.div>
           </AnimatePresence>
         </main>

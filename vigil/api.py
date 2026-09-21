@@ -68,6 +68,7 @@ def create_app(runtime: Runtime | None = None, start_loop: bool = True) -> FastA
         rt = runtime or Runtime(Detector.load(MODEL_DIR), feedback_path=FEEDBACK)
         app.state.runtime = rt
         app.state.metrics = _load_metrics()
+        app.state.benchmarks = _load_benchmarks()
         if start_loop:
             await rt.start()
         yield
@@ -188,6 +189,7 @@ def create_app(runtime: Runtime | None = None, start_loop: bool = True) -> FastA
         return {
             "meta": r.detector.info(),
             "metrics": request.app.state.metrics,
+            "benchmarks": request.app.state.benchmarks,
             "features": [{"name": f.name, "label": f.label, "kind": f.kind} for f in FEATURES],
             "layers": LAYERS,
         }
@@ -228,6 +230,16 @@ def create_app(runtime: Runtime | None = None, start_loop: bool = True) -> FastA
 
 def _load_metrics() -> dict | None:
     path = MODEL_DIR / "metrics.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _load_benchmarks() -> dict | None:
+    """The LANL benchmark tables, as written by `python -m vigil.bench report`.
+
+    Absent until a benchmark run has been reported, which is why the dashboard
+    treats it as optional rather than as part of the model card.
+    """
+    path = MODEL_DIR / "benchmarks.json"
     return json.loads(path.read_text()) if path.exists() else None
 
 
