@@ -8,6 +8,8 @@ holds the resolved config, `meta.json` (git SHA, versions, timings), one
 stratified score file per evaluation split, and `metrics.json`. A folder with
 `metrics.json` is complete and is skipped unless `--force`; any other existing
 folder is resumed, and the experiment can pick up from `ctx.checkpoint_dir`.
+A split already scored at the same commit is reused rather than scored again,
+which is what makes an interrupted run cheap to restart.
 """
 
 from __future__ import annotations
@@ -175,6 +177,32 @@ def _check_count(exp: Experiment, split: str, where: str, scored: int, expected:
                            f"{expected}; the read was cut short (see `Context.cursor`) or the joins dropped rows")
 
 
+def _progress(run_dir: Path) -> dict:
+    path = run_dir / "progress.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def _reusable(run_dir: Path, progress: dict, split: str, sha: str | None) -> bool:
+    """Whether a split scored by an earlier, interrupted attempt can be used as it stands.
+
+    Scoring a split takes hours and the sink lives in memory, so an interruption
+    costs every split that had not been written yet — and re-scoring the ones
+    that had is pure waste. Reuse is only safe at the same commit: the run key
+    hashes the passed parameters, so a changed *default* (the supervised GBM's
+    leaf caps, once) lands in the same folder, and mixing one model's scores for
+    one split with another model's for the next would be silent nonsense. A
+    dirty tree is never reused, for the same reason.
+    """
+    record = progress.get(split)
+    return bool(
+        record
+        and sha
+        and "-dirty" not in sha
+        and record.get("git") == sha
+        and (run_dir / f"scores_{split}.parquet").exists()
+    )
+
+
 def recompute(run_dir: Path) -> dict:
     """Re-evaluate a finished run from its score files, without scoring anything again.
 
@@ -227,31 +255,45 @@ def run(experiment: str, cfg: dict, params: dict | None = None, seed: int | None
     exp = EXPERIMENTS[experiment](params)
     np.random.seed(seed)
 
+    ev = cfg["eval"]
+    progress = _progress(run_dir)
+    done = {s for s in ev["splits"] if _reusable(run_dir, progress, s, meta["git"])}
+
     t0 = time.monotonic()
-    exp.fit(ctx)
+    if done < set(ev["splits"]):  # a fit is only needed for a split still to be scored
+        exp.fit(ctx)
     meta["fit_seconds"] = round(time.monotonic() - t0, 1)
 
-    ev = cfg["eval"]
     results = {}
     for split in ev["splits"]:
         a, b = ctx.splits[split]
         t1 = time.monotonic()
-        sink = ScoreSink(ev["per_day_top"], ev["sample_rate"])
-        _stream(ctx, exp, sink, a, b, split)
-        tbl = sink.save(run_dir / f"scores_{split}.parquet")
+        if split in done:
+            import pyarrow.parquet as pq
+
+            log.info("%s %s: reusing the scores already on disk, written at this commit", experiment, split)
+            tbl = pq.read_table(run_dir / f"scores_{split}.parquet")
+            seen, seconds = progress[split]["events_scored"], progress[split]["seconds"]
+        else:
+            sink = ScoreSink(ev["per_day_top"], ev["sample_rate"])
+            _stream(ctx, exp, sink, a, b, split)
+            tbl = sink.save(run_dir / f"scores_{split}.parquet")
+            seen, seconds = sink.n_seen, round(time.monotonic() - t1, 1)
+            progress[split] = {"git": meta["git"], "events_scored": seen, "seconds": seconds}
+            (run_dir / "progress.json").write_text(json.dumps(progress, indent=1))
         cluster = tbl["cluster"].to_numpy() if ev.get("cluster") else None
         res = evaluate(tbl["label"].to_numpy(), tbl["score"].to_numpy(), tbl["weight"].to_numpy(),
                        tbl["day"].to_numpy(), cluster, n_boot=ev.get("n_boot", 500), seed=seed)
         if res["n_positive"] == 0:
-            raise RuntimeError(f"{experiment} {split}: no red-team events among the {sink.n_seen} scored; "
+            raise RuntimeError(f"{experiment} {split}: no red-team events among the {seen} scored; "
                                "every metric would be NaN, so the run is not recorded")
-        res["events_scored"] = sink.n_seen
+        res["events_scored"] = seen
         res["days"] = [a, b]
-        res["seconds"] = round(time.monotonic() - t1, 1)
+        res["seconds"] = seconds
         results[split] = res
         m = res["metrics"]
         log.info("%s %s: AP %.4f  ROC-AUC %.4f  recall@100/day %.3f  (%d events, %d positive)", experiment, split,
-                 m["ap"]["value"], m["roc_auc"]["value"], m["recall@100/day"]["value"], sink.n_seen,
+                 m["ap"]["value"], m["roc_auc"]["value"], m["recall@100/day"]["value"], seen,
                  res["n_positive"])
     meta["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     (run_dir / "meta.json").write_text(json.dumps(meta, indent=1))

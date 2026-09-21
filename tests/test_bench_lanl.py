@@ -2,6 +2,7 @@
 
 import copy
 import gzip
+import json
 
 import numpy as np
 import pytest
@@ -110,6 +111,40 @@ def test_benchmark_end_to_end(cfg, tmp_path):
     for d in dirs.values():
         assert {"config.yaml", "meta.json", "metrics.json", "scores_val.parquet", "scores_test.parquet"} <= {
             p.name for p in d.iterdir()}
+
+
+def test_interrupted_run_reuses_the_splits_it_already_scored(cfg, tmp_path, monkeypatch):
+    """Scoring is the expensive part, and an interruption must not cost a finished split."""
+    monkeypatch.setattr(runner, "git_sha", lambda: "a" * 40)
+    out = runner.run("first_seen_edge", cfg, runs_dir=tmp_path, force_power=True)
+    before = {s: (out / f"scores_{s}.parquet").stat().st_mtime_ns for s in ("val", "test")}
+    metrics = json.loads((out / "metrics.json").read_text())
+
+    # As if the process had died after the first split was written but before it finished.
+    (out / "metrics.json").unlink()
+    (out / "scores_test.parquet").unlink()
+    runner.run("first_seen_edge", cfg, runs_dir=tmp_path, force_power=True)
+
+    assert (out / "scores_val.parquet").stat().st_mtime_ns == before["val"], "val was scored a second time"
+    assert (out / "scores_test.parquet").stat().st_mtime_ns != before["test"], "test was not rescored"
+    again = json.loads((out / "metrics.json").read_text())
+    for split in ("val", "test"):
+        assert again[split]["events_scored"] == metrics[split]["events_scored"]
+        assert again[split]["metrics"]["ap"]["value"] == pytest.approx(metrics[split]["metrics"]["ap"]["value"])
+
+
+@pytest.mark.parametrize("sha", ["b" * 40, "a" * 40 + "-dirty"], ids=["another commit", "dirty tree"])
+def test_scores_from_another_version_are_never_reused(cfg, tmp_path, monkeypatch, sha):
+    """The run key hashes the passed parameters, so a changed *default* lands in the same
+    folder. Reusing one model's split beside another model's would be silent nonsense."""
+    monkeypatch.setattr(runner, "git_sha", lambda: "a" * 40)
+    out = runner.run("first_seen_edge", cfg, runs_dir=tmp_path, force_power=True)
+    (out / "metrics.json").unlink()
+    before = (out / "scores_val.parquet").stat().st_mtime_ns
+
+    monkeypatch.setattr(runner, "git_sha", lambda: sha)
+    runner.run("first_seen_edge", cfg, runs_dir=tmp_path, force_power=True)
+    assert (out / "scores_val.parquet").stat().st_mtime_ns != before, "scores from another version were reused"
 
 
 def test_readme_table_is_generated_from_runs(cfg, tmp_path):
