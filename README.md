@@ -74,7 +74,7 @@ Test window: days 12–29, 386 labelled red-team logons among 106,704,513 scored
 | gbm_supervised † `{"drop": ["auth_type_code", "logon_type_code", "user_hour_ntlm"]}` | 0.016 <sub>[0.007, 0.035]</sub> | 0.070 <sub>[0.033, 0.138]</sub> | 0.999 <sub>[0.998, 0.999]</sub> |
 | gbm_supervised † `{"groups": ["event", "novelty", "history", "user_hour"]}` | 0.006 <sub>[2.4e-03, 0.020]</sub> | 0.101 <sub>[0.028, 0.199]</sub> | 0.999 <sub>[0.997, 0.999]</sub> |
 | gbm_supervised † `{"drop": ["auth_type_code", "logon_type_code", "user_hour_ntlm", "orientation_code", "src_proc_starts", "src_proc_new"]}` | 3.1e-03 <sub>[1.8e-03, 0.006]</sub> | 0.041 <sub>[0.015, 0.093]</sub> | 0.996 <sub>[0.994, 0.998]</sub> |
-| ensemble_mean `{"members": ["first_seen_edge", "iforest", "gbm_density_ratio"]}` | 5.7e-04 <sub>[2.6e-04, 1.1e-03]</sub> | 0.013 <sub>[0, 0.039]</sub> | 0.958 <sub>[0.933, 0.972]</sub> |
+| ensemble_mean `{"members": ["first_seen_edge", "iforest", "gbm_density_ratio"]}` | 5.4e-04 <sub>[2.7e-04, 1.1e-03]</sub> | 0.031 <sub>[0.010, 0.071]</sub> | 0.971 <sub>[0.952, 0.983]</sub> |
 | iforest | 4.1e-04 <sub>[1.2e-04, 1.5e-03]</sub> | 0 <sub>[0, 2.7e-03]</sub> | 0.958 <sub>[0.936, 0.972]</sub> |
 | first_seen_edge | 2.3e-04 <sub>[8.7e-05, 4.8e-04]</sub> | 3.3e-04 <sub>[1.5e-04, 6.7e-04]</sub> | 0.889 <sub>[0.808, 0.935]</sub> |
 | ntlm_only | 1.1e-04 <sub>[6.3e-05, 1.8e-04]</sub> | 4.1e-04 <sub>[3.2e-04, 5.3e-04]</sub> | 0.984 <sub>[0.979, 0.988]</sub> |
