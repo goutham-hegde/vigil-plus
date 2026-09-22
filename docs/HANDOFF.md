@@ -154,7 +154,7 @@ Test, days 12-29, generated table in `docs/BENCHMARKS.md`:
 
 | | AP | recall @100/day | ROC-AUC |
 |---|---:|---:|---:|
-| **ensemble_mean** | **5.7e-04** | **0.013** | 0.958 |
+| **ensemble_mean** | **5.4e-04** | **0.031** <sub>[0.010, 0.071]</sub> | 0.971 |
 | iforest (best member) | 4.1e-04 | 0 | 0.958 |
 | *ntlm_only control* | *1.1e-04* | *4.1e-04* | *0.984* |
 
@@ -163,14 +163,15 @@ to put red-team events inside an alert budget at all. **Its ROC-AUC is below the
 that matters, worse than a protocol check on the metric the literature leads with — the benchmark's whole argument
 in one row.
 
-**The budget recall is real, not a tie artifact.** Checked from `scores_test.parquet`: five positives land *strictly*
-above the weighted 100th alert of their day (5/386 = 0.01295, exactly the reported figure), so tie-averaging adds
-nothing. The control's 4.1e-04, by contrast, is *entirely* tie-average — `ntlm_only` never actually places a
-red-team event in a 100-alert queue.
+**The budget recall is real, not a tie artifact.** Checked from `scores_test.parquet`: twelve positives land
+*strictly* above the weighted 100th alert of their day (12/386 = 0.0311, exactly the reported figure), so
+tie-averaging contributes nothing. The control's 4.1e-04, by contrast, is *entirely* tie-average — `ntlm_only` never
+actually places a red-team event in a 100-alert queue. The interval on the ensemble's budget recall excludes zero,
+which no other unsupervised model here manages.
 
-**But it is the same host again.** All five are `C17693` (days 12, 13, 14; ranks 25-83 within their day). The 19
-test positives from the other source hosts never get near the top, exactly as for `gbm_supervised`. Report the
-result as "fusion clears its members and the control at a budget", never as detection of lateral movement.
+**But it is the same host again.** All twelve are `C17693`, on days 12, 13 and 14 only. The 19 test positives from
+the other source hosts never get near the top, exactly as for `gbm_supervised`. Report the result as "fusion clears
+its members and the control at a budget", never as detection of lateral movement.
 
 **Resolved: why AP moved between two attempts of the same run.** An attempt killed part-way logged val AP
 0.0229; the completed run logged 0.0326, with ROC-AUC identical to four decimals. Two causes, both fixed in
@@ -193,9 +194,13 @@ and barely touches AUC, which is tie-robust and dominated by the bulk. Two membe
 because the calibration sample is 199,572 events and the test window's tail runs far past its maximum -- worth
 revisiting if the fused score is used again, though it is not what made AP unstable.
 
-**The recorded `ensemble_mean` run predates both fixes.** Its recall at a budget rests on five events checked
-individually and stands; its **AP is provisional** until the run is repeated with `--force`. The run key hashes only
-the passed parameters, so the repeat lands in the same folder.
+**The run was repeated with `--force` at `ccb48c3`** and the tables come from that repeat (`1cbf07f`). What the fix
+was worth, on the same window: AP 5.7e-04 -> 5.4e-04, ROC-AUC 0.958 -> 0.971, and recall@100/day 0.013 -> 0.031
+with the interval moving off zero. Strict catches went from five to twelve with no tie credit in either figure, so
+the ranking genuinely improved: splitting tie groups by rounding had been scattering red-team events through blocks
+of thousands of benign rows. Distinct scores fell from 6,241 to 2,829 over the same 1.1 M kept rows, which is the
+spurious float-distinct values collapsing back into the ties they always were. Fitting is slower with
+`force_row_wise` (322 s against 176 s), as LightGBM warns.
 
 **Runner change.** An interrupted run now reuses the splits it had already scored (`progress.json`), instead of
 re-scoring them. Only at the same commit and never from a dirty tree: the run key hashes the passed parameters, so
@@ -212,22 +217,14 @@ intervals, the ablations, the published baselines), and `docs/MODEL_CARD.md` cov
 
 ### Next, in order
 
-1. **Re-run `ensemble_mean` with `--force`** (~3.6 h) and regenerate the report. Everything it produced before
-   `d13a21b` came from the unpinned LightGBM and the tie-splitting mean.
-
-   ```bash
-   .venv/Scripts/python -m vigil.bench run ensemble_mean --force        --set "members=[first_seen_edge,iforest,gbm_density_ratio]"
-   .venv/Scripts/python -m vigil.bench report --data lanl
-   ```
-
-2. `ensemble_stack` — worth the ~3.5 h now that the mean shows something, and it shares the rank machinery, so it
+1. `ensemble_stack` — worth the ~3.5 h now that the mean shows something, and it shares the rank machinery, so it
    had to wait for the fix. Fits on validation, so it is marked †, and val is day 8's burst; judge it on test only.
-3. `ensemble_mean` at a second seed, so the report can carry a ± like `gbm_supervised` does. With training pinned,
-   a difference across seeds is now a real difference rather than noise.
-4. Decide `sequence_gru`. At the measured pace scoring alone is 3 h+ on top of 1-3 h of training, and nothing so
+2. `ensemble_mean` at a second seed, so the report can carry a ± like `gbm_supervised` does. With training pinned
+   and the score exact, a difference across seeds is now a real difference rather than noise.
+3. Decide `sequence_gru`. At the measured pace scoring alone is 3 h+ on top of 1-3 h of training, and nothing so
    far suggests a per-user GRU clears the control. Timing one day first and recording a reasoned drop is a
    legitimate outcome; say so in the write-up rather than leaving it unexplained.
-5. Then R1: README hero, architecture SVG, demo GIF, resume bullets.
+4. Then R1: README hero, architecture SVG, demo GIF, resume bullets.
 
 ## Supervised runs complete (2026-09-20)
 
