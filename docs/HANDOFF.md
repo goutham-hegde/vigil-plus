@@ -147,6 +147,65 @@ Everything below runs unattended. **Plug the laptop in first** — it was on bat
 
 7. Then R1: README hero (the table is already generated), architecture SVG, demo GIF, and the resume bullets.
 
+## Fusion, and the benchmark in the dashboard (2026-09-22, day 5)
+
+**`ensemble_mean` is complete** (members `first_seen_edge`, `iforest`, `gbm_density_ratio`; rank-mean, no labels).
+Test, days 12-29, generated table in `docs/BENCHMARKS.md`:
+
+| | AP | recall @100/day | ROC-AUC |
+|---|---:|---:|---:|
+| **ensemble_mean** | **5.7e-04** | **0.013** | 0.958 |
+| iforest (best member) | 4.1e-04 | 0 | 0.958 |
+| *ntlm_only control* | *1.1e-04* | *4.1e-04* | *0.984* |
+
+It beats every member, which is the bar `ensemble.py` was written to clear, and it is the first unsupervised model
+to put red-team events inside an alert budget at all. **Its ROC-AUC is below the control's.** Best on the metric
+that matters, worse than a protocol check on the metric the literature leads with — the benchmark's whole argument
+in one row.
+
+**The budget recall is real, not a tie artifact.** Checked from `scores_test.parquet`: five positives land *strictly*
+above the weighted 100th alert of their day (5/386 = 0.01295, exactly the reported figure), so tie-averaging adds
+nothing. The control's 4.1e-04, by contrast, is *entirely* tie-average — `ntlm_only` never actually places a
+red-team event in a 100-alert queue.
+
+**But it is the same host again.** All five are `C17693` (days 12, 13, 14; ranks 25-83 within their day). The 19
+test positives from the other source hosts never get near the top, exactly as for `gbm_supervised`. Report the
+result as "fusion clears its members and the control at a budget", never as detection of lateral movement.
+
+**Unresolved: the score is coarse, and AP moved between two attempts of the same run.** An attempt killed part-way
+logged val AP 0.0229; the completed run logged 0.0326, with ROC-AUC identical to four decimals and recall@100/day
+0.081 vs 0.082. AP is *not* order-dependent — `vigil/bench/metrics.py` accumulates tp/fp at tie-group boundaries —
+so the scores themselves differed between the two fits. The ensemble score is the mean of three rank quantiles
+(`QUANTILES = 1001`), which is very coarse: **6,241 distinct scores over 1.1 M kept test rows, and the top 5,000
+rows share three of them**, so a small change in one member's quantile boundaries reshuffles the top and swings AP
+while leaving AUC flat. Leading suspect is LightGBM: `gbm.py` sets `deterministic: true` and `num_threads: 0` but
+neither `force_row_wise` nor `force_col_wise`, which LightGBM documents as required for reproducible training.
+Confirm that before quoting an ensemble AP, and record a second seed either way — as was done for `gbm_supervised`.
+
+**Runner change.** An interrupted run now reuses the splits it had already scored (`progress.json`), instead of
+re-scoring them. Only at the same commit and never from a dirty tree: the run key hashes the passed parameters, so
+a changed default lands in the same folder. The fit is skipped when every split is on disk.
+
+**Measured pace, on an otherwise idle machine:** the whole `ensemble_mean` run took 3 h 37 min — fits 3 min, val
+21 min, test 192 min (18 days). Earlier estimates of ~7 h were inflated by other work competing for the CPU; the
+same contention had the first attempt killed for memory pressure. Run these alone.
+
+**M6-lite is done** (`789ec83`). `/api/model` now serves `models/benchmarks.json`, the Model page has a second tab
+at `#/model/benchmark` rendering it (control callout first, then a log-scale alert-budget chart, the full table with
+intervals, the ablations, the published baselines), and `docs/MODEL_CARD.md` covers both models and their limits.
+`models/benchmarks.json` is committed now, like `models/metrics.json`, or the tab is empty on a fresh clone.
+
+### Next, in order
+
+1. **Confirm the LightGBM determinism question** above; it decides whether the ensemble AP can be quoted at all.
+2. `ensemble_stack` — worth the ~3.5 h now that the mean shows something. Fits on validation, so it is marked †,
+   and val is day 8's burst; judge it on test only.
+3. `ensemble_mean` at a second seed, so the report can carry a ± like `gbm_supervised` does.
+4. Decide `sequence_gru`. At the measured pace scoring alone is 3 h+ on top of 1-3 h of training, and nothing so
+   far suggests a per-user GRU clears the control. Timing one day first and recording a reasoned drop is a
+   legitimate outcome; say so in the write-up rather than leaving it unexplained.
+5. Then R1: README hero, architecture SVG, demo GIF, resume bullets.
+
 ## Supervised runs complete (2026-09-20)
 
 **The first `gbm_supervised` run was invalid and has been overwritten.** With 50 positives in 2 M rows the trees
