@@ -172,15 +172,30 @@ red-team event in a 100-alert queue.
 test positives from the other source hosts never get near the top, exactly as for `gbm_supervised`. Report the
 result as "fusion clears its members and the control at a budget", never as detection of lateral movement.
 
-**Unresolved: the score is coarse, and AP moved between two attempts of the same run.** An attempt killed part-way
-logged val AP 0.0229; the completed run logged 0.0326, with ROC-AUC identical to four decimals and recall@100/day
-0.081 vs 0.082. AP is *not* order-dependent — `vigil/bench/metrics.py` accumulates tp/fp at tie-group boundaries —
-so the scores themselves differed between the two fits. The ensemble score is the mean of three rank quantiles
-(`QUANTILES = 1001`), which is very coarse: **6,241 distinct scores over 1.1 M kept test rows, and the top 5,000
-rows share three of them**, so a small change in one member's quantile boundaries reshuffles the top and swings AP
-while leaving AUC flat. Leading suspect is LightGBM: `gbm.py` sets `deterministic: true` and `num_threads: 0` but
-neither `force_row_wise` nor `force_col_wise`, which LightGBM documents as required for reproducible training.
-Confirm that before quoting an ensemble AP, and record a second seed either way — as was done for `gbm_supervised`.
+**Resolved: why AP moved between two attempts of the same run.** An attempt killed part-way logged val AP
+0.0229; the completed run logged 0.0326, with ROC-AUC identical to four decimals. Two causes, both fixed in
+`d13a21b`, and the second is the one that matters.
+
+1. *LightGBM training was not bit-reproducible.* `deterministic: true` does not cover the row-wise/col-wise
+   histogram choice, which LightGBM makes by timing both at the start of training -- so it follows machine load.
+   Measured on the real training matrix (2,000,146 x 40): row-wise twice is bit-identical, row-wise against
+   col-wise differs by 1.6e-13 with the probe ranking unchanged, 401/401. `force_row_wise: true` now pins it.
+2. *The fused score split its own ties.* A member's rank is an integer bucket in [0, 1001], and averaging the
+   buckets as fractions put `(1001+999+999)/3` and `(1000+1000+999)/3` on different float64 values although they
+   are one number. `metrics.py` treats ties as ties by **exact equality**, so tie groups the model had not
+   separated were split and ordered by rounding. That is how 1.6e-13 became 40% of AP. The mean is now an exact
+   integer sum divided once, and `tests/test_bench_ensemble.py` guards it.
+
+**Why AP and not AUC.** The top of the fused ranking is almost all ties: 6,241 distinct scores over 1.1 M kept test
+rows, with the first three rank steps holding 1,131, 2,653 and 2,810 events and **no red-team event at all**; the
+first positives appear one step further down. Which side of a block of benign events a positive falls on decides AP
+and barely touches AUC, which is tie-robust and dominated by the bulk. Two members also saturate at the top bucket,
+because the calibration sample is 199,572 events and the test window's tail runs far past its maximum -- worth
+revisiting if the fused score is used again, though it is not what made AP unstable.
+
+**The recorded `ensemble_mean` run predates both fixes.** Its recall at a budget rests on five events checked
+individually and stands; its **AP is provisional** until the run is repeated with `--force`. The run key hashes only
+the passed parameters, so the repeat lands in the same folder.
 
 **Runner change.** An interrupted run now reuses the splits it had already scored (`progress.json`), instead of
 re-scoring them. Only at the same commit and never from a dirty tree: the run key hashes the passed parameters, so
@@ -197,10 +212,18 @@ intervals, the ablations, the published baselines), and `docs/MODEL_CARD.md` cov
 
 ### Next, in order
 
-1. **Confirm the LightGBM determinism question** above; it decides whether the ensemble AP can be quoted at all.
-2. `ensemble_stack` — worth the ~3.5 h now that the mean shows something. Fits on validation, so it is marked †,
-   and val is day 8's burst; judge it on test only.
-3. `ensemble_mean` at a second seed, so the report can carry a ± like `gbm_supervised` does.
+1. **Re-run `ensemble_mean` with `--force`** (~3.6 h) and regenerate the report. Everything it produced before
+   `d13a21b` came from the unpinned LightGBM and the tie-splitting mean.
+
+   ```bash
+   .venv/Scripts/python -m vigil.bench run ensemble_mean --force        --set "members=[first_seen_edge,iforest,gbm_density_ratio]"
+   .venv/Scripts/python -m vigil.bench report --data lanl
+   ```
+
+2. `ensemble_stack` — worth the ~3.5 h now that the mean shows something, and it shares the rank machinery, so it
+   had to wait for the fix. Fits on validation, so it is marked †, and val is day 8's burst; judge it on test only.
+3. `ensemble_mean` at a second seed, so the report can carry a ± like `gbm_supervised` does. With training pinned,
+   a difference across seeds is now a real difference rather than noise.
 4. Decide `sequence_gru`. At the measured pace scoring alone is 3 h+ on top of 1-3 h of training, and nothing so
    far suggests a per-user GRU clears the control. Timing one day first and recording a reasoned drop is a
    legitimate outcome; say so in the write-up rather than leaving it unexplained.
