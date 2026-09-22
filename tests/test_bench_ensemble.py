@@ -44,6 +44,26 @@ def test_stacked_ensemble_is_flagged_as_supervised(cfg, tmp_path):
     assert _metrics(out)["ap"]["value"] > 0.3
 
 
+def test_equal_ranks_get_exactly_equal_scores(monkeypatch):
+    """Ranks summing to the same total must tie, not differ in the last bit.
+
+    Averaged as fractions, (1001+999+999)/3 and (1000+1000+999)/3 land on three
+    different float64 values. The metrics treat ties as ties by exact equality,
+    so that split a tie group of thousands of benign events and let rounding
+    decide which side of it a red-team event fell on: on LANL it moved average
+    precision by 40% between two runs of one seed.
+    """
+    from vigil.models.ensemble import QUANTILES, EnsembleMean
+
+    combos = np.array([[1001, 999, 999], [1001, 1001, 997], [999, 1000, 1000], [1000, 1000, 999]], dtype=float)
+    ens = EnsembleMean({"members": MEMBERS})
+    monkeypatch.setattr(EnsembleMean, "ranks", lambda self, ctx, batch: combos)
+
+    scores = ens.score_batch(None, None)
+    assert len(set(scores.tolist())) == 1, "one rank total produced more than one score"
+    assert scores[0] == pytest.approx(2999 / (3 * QUANTILES))
+
+
 def test_unknown_member_is_rejected(cfg, tmp_path):
     with pytest.raises(ValueError, match="unknown ensemble members"):
         runner.run("ensemble_mean", cfg, {"members": ["nope"]}, runs_dir=tmp_path, force_power=True)

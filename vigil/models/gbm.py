@@ -105,6 +105,12 @@ class GBMDensityRatio(FeatureModel):
     """
 
     def fit(self, ctx: Context) -> None:
+        # `deterministic` alone is not enough: LightGBM picks row-wise or col-wise
+        # histograms by timing both at the start of training, so the choice moves
+        # with machine load and two runs of the same seed differ by ~1e-13. That
+        # is invisible on its own and not invisible at all once an ensemble
+        # quantises the score -- see `ensemble.py`. This data is many rows and few
+        # columns, which is the row-wise case anyway.
         X = self.matrix(self.sample(ctx, ctx.train_events_sql(), int(self.params.get("train_sample", 1_000_000))))
         rng = np.random.default_rng(ctx.seed)
         fake = np.column_stack([rng.permutation(X[:, j]) for j in range(X.shape[1])])
@@ -119,7 +125,8 @@ class GBMDensityRatio(FeatureModel):
             "num_leaves": int(self.params.get("num_leaves", 63)),
             "min_child_samples": int(self.params.get("min_child_samples", 50)),
             "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 1,
-            "seed": ctx.seed, "deterministic": True, "num_threads": 0, "verbose": -1,
+            "seed": ctx.seed, "deterministic": True, "force_row_wise": True, "num_threads": 0,
+            "verbose": -1,
         }
         self.booster = lgb.train(params, dset, num_boost_round=int(self.params.get("rounds", 200)))
         self.booster.save_model(str(ctx.run_dir / f"{self.name}.txt"))
@@ -157,7 +164,8 @@ class GBMSupervised(FeatureModel):
             "min_sum_hessian_in_leaf": float(self.params.get("min_sum_hessian_in_leaf", 1.0)),
             "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 1,
             "scale_pos_weight": float(self.params.get("scale_pos_weight", 10.0)),
-            "seed": ctx.seed, "deterministic": True, "num_threads": 0, "verbose": -1,
+            "seed": ctx.seed, "deterministic": True, "force_row_wise": True, "num_threads": 0,
+            "verbose": -1,
         }
         self.booster = lgb.train(params, data, num_boost_round=int(self.params.get("rounds", 300)))
         self.booster.save_model(str(ctx.run_dir / f"{self.name}.txt"))

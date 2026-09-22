@@ -7,9 +7,18 @@ beats every member, which the ablation table in the report has to show.
 
 Raw scores are not comparable (log-likelihoods, cosine distances, tree
 outputs), so each member's score is turned into its rank within a reference
-sample: the empirical CDF, giving every model a number in [0, 1]. Then:
+sample: the empirical CDF, as an integer bucket of `QUANTILES`. Then:
 
-* `ensemble_mean` averages those ranks. It uses no labels at all.
+* `ensemble_mean` averages those ranks. It uses no labels at all. The average
+  is taken over the integer buckets and divided once, rather than summed as
+  fractions: `(1001 + 999 + 999)/3` and `(1000 + 1000 + 999)/3` are the same
+  number, but as float64 fractions they differ in the last bit, which splits a
+  tie group that the metrics are careful to treat as tied. On LANL the top of
+  this ranking is almost all ties -- three rank steps held 1,131, 2,653 and
+  2,810 events and no red-team event at all -- so that last bit decided which
+  side of a block of benign events a positive fell on, and average precision
+  moved by 40% between two runs of the same seed while ROC-AUC held to four
+  decimals.
 * `ensemble_stack` fits a logistic regression on the *validation* window and is
   therefore marked as having seen labels. Judge it on the test window only.
 
@@ -61,10 +70,11 @@ class _Member:
         return out["score"].to_numpy(zero_copy_only=False)
 
     def rank(self, ctx: Context, batch: pa.Table) -> np.ndarray:
+        """The member's score as an integer bucket in [0, QUANTILES], held exactly."""
         s = self.score(ctx, batch)
         if self.quantiles is None:
             raise RuntimeError(f"{self.name}: not calibrated")
-        return np.searchsorted(self.quantiles, s, side="right") / len(self.quantiles)
+        return np.searchsorted(self.quantiles, s, side="right").astype(float)
 
 
 class BaseEnsemble(Experiment):
@@ -138,7 +148,12 @@ class EnsembleMean(BaseEnsemble):
         weights = np.asarray(self.params.get("weights") or [1.0] * len(self.members), dtype=float)
         if len(weights) != len(self.members):
             raise ValueError("weights must have one entry per member")
-        return self.ranks(ctx, batch) @ (weights / weights.sum())
+        r = self.ranks(ctx, batch)
+        if np.all(weights == weights[0]):
+            # Equal weights: sum the integer buckets exactly, then divide once, so
+            # that equal ranks give an equal score rather than one a bit apart.
+            return r.sum(axis=1) / (r.shape[1] * QUANTILES)
+        return (r @ (weights / weights.sum())) / QUANTILES
 
 
 @register("ensemble_stack")
@@ -155,14 +170,14 @@ class EnsembleStack(BaseEnsemble):
         y = val["label"].to_numpy(zero_copy_only=False).astype(int)
         if y.sum() == 0:
             raise ValueError("ensemble_stack: the validation window has no red-team events to fit on")
-        X = self.ranks(ctx, val.drop_columns(["label"]))
+        X = self.ranks(ctx, val.drop_columns(["label"])) / QUANTILES
         self._reset_stateful(ctx)
         self.meta = LogisticRegression(max_iter=1000, class_weight="balanced").fit(X, y)
         ctx.log.info("ensemble_stack: weights %s",
                      dict(zip([m.name for m in self.members], np.round(self.meta.coef_[0], 3))))
 
     def score_batch(self, ctx: Context, batch: pa.Table) -> np.ndarray:
-        return self.meta.decision_function(self.ranks(ctx, batch))
+        return self.meta.decision_function(self.ranks(ctx, batch) / QUANTILES)
 
 
 def _split_columns(select: str) -> list[str]:
