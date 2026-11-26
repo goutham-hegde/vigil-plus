@@ -349,3 +349,115 @@ VIGIL_TEST_MODEL_DIR=<trained model> .venv/Scripts/python -m pytest -q tests/tes
    - a new incident that reuses an old ID has a new hash, so it is not served a stale answer;
    - a changed incident gets a fresh analysis;
    - changing the model or the prompt invalidates old answers automatically.
+
+---
+
+## Phase A3: dashboard section and Docker settings
+
+### What was built
+
+| File | Role |
+|---|---|
+| `web/src/lib/types.ts` | `Analysis`, `AnalysisResponse`, `FallbackReason`, `AnalysisPhase`, mirroring `vigil/analyst/schema.py`. |
+| `web/src/lib/api.ts` | `api.analyseIncident(id, refresh)`: `POST /api/incidents/{id}/analysis?refresh=…`. |
+| `web/src/components/analysis.tsx` | `AnalysisSection` (button, state machine, change detection) and `AnalysisView`. |
+| `web/src/pages/Incidents.tsx` | Mounts `<AnalysisSection key={inc.id} incident={inc} />` above "Coordinated response". |
+| `docker-compose.yml` | Passes `VIGIL_LLM_*` from the shell or a local `.env` as runtime `environment`, never as build args. |
+
+### How it behaves
+
+- **Only a click calls the API.** Nothing runs on mount, on incident updates or on a timer. Before the first
+  click, the section says that nothing is sent until you click Analyse.
+- **The section has four states.** In each state the button reads and does the following:
+
+  | State | Button label | What clicking does |
+  |---|---|---|
+  | idle | *Analyse* | sends the first request |
+  | loading | *Analysing…* (disabled) | nothing |
+  | result | *Re-run* | sends `refresh=true` |
+  | error | *Analyse* or *Re-run* | sends a new request |
+
+  While a re-run is loading, the previous result stays visible but dimmed. A failed re-run shows the error above
+  the previous result.
+- **The source line** says either *LLM · \<model\>* or *Template · \<reason in words\>*, then latency or "cached",
+  the attempt count if above 1, and the token total. It always adds a verify-before-acting note. For the LLM, the
+  note says it was checked for unknown identifiers, not for truth.
+- **Content shown:**
+  - the summary;
+  - the attack path, in order;
+  - findings tagged *Observed* or *Inferred*;
+  - next steps grouped by phase, sorted by priority;
+  - uncertainties, plus a line for omitted alerts.
+- **Every cited alert ID** is a link to `#/alerts/{id}`.
+- **"Incident has changed since this analysis"** appears when the incident's `last_seen` or `alert_count`
+  differs from the values recorded when the request was sent. The drawer already re-fetches the incident when
+  either changes, so the warning appears live.
+- **Switching incidents resets the section.** It is keyed by incident ID, so React mounts a fresh one. Late
+  responses are dropped in two ways:
+  - a request counter, bumped when the component unmounts, is checked before any state update;
+  - a response whose `incident_id` does not match is ignored.
+- **Model output is plain text.** Everything is rendered as React text children, which are escaped. There is no
+  `dangerouslySetInnerHTML` and no Markdown rendering. Cited IDs go through `encodeURIComponent` in links.
+
+### What was tested
+
+Commands run on the development laptop (Windows 11, Node 24.13.0, Python 3.13.13):
+
+```
+cd web && npm run typecheck        # clean
+cd web && npm run build            # ✓ built in 1.58s
+docker compose config              # valid; VIGIL_LLM_* resolve to "" when unset
+```
+
+End to end against the real app, with no key set:
+
+```
+VIGIL_MODEL_DIR=<trained model> .venv/Scripts/python -m uvicorn vigil.api:app --port 8710
+# speed 120, launched intrusion_chain through the API, waited for the incident
+POST /api/incidents/IN-0001/analysis  → 200, source=template, fallback_reason=disabled, attempts=0, latency_ms=3
+                                         5 attack-path steps, 8 findings, 9 next steps
+POST /api/incidents/IN-9999/analysis  → 404
+GET  /                                 → 200 (built dashboard served)
+```
+
+**Not yet checked by eye:** this session had no browser tool, so the rendered drawer has not been looked at.
+The with-key check from the dashboard waits for a Groq key (A4).
+
+### Known limits
+
+- **The Docker image was not built in this phase.** Docker Desktop was not running (the engine pipe was missing)
+  and the laptop was on battery, so only `docker compose config` was checked. `docker compose build` and an
+  image inspection for secrets remain to do.
+- The section is not covered by automated UI tests. The web project has no test runner, and adding one would be a
+  new dependency. The behaviour above was checked by type-checking and by the API run, not by clicking.
+- The changed-incident warning compares `last_seen` and `alert_count`. An alert that changes severity or gains
+  evidence without either of those moving does not trigger it. The snapshot hash would catch that, but the hash
+  is computed server-side and the drawer does not have it for the live incident.
+
+### Interview questions
+
+1. **How do you make sure the dashboard never spends money by itself?**
+   The only call site of `api.analyseIncident` is the button's `onClick` in `AnalysisSection`. There is no
+   effect, subscription or timer that calls it. The API function carries a comment saying so, to keep it that
+   way.
+
+2. **What stops a slow response for incident A from appearing on incident B?**
+   The section is mounted with `key={incident.id}`, so switching incidents unmounts the old one. Its cleanup bumps
+   a request counter, and every response handler checks that its own request number is still current before
+   setting state. As a second guard, it checks that `data.incident_id` matches.
+
+3. **How do you prevent XSS from model output, which itself may echo attacker-controlled text?**
+   All output is rendered as React text children, which React escapes. There is no `dangerouslySetInnerHTML` and
+   no Markdown or HTML rendering, and link targets are built only from validated alert IDs passed through
+   `encodeURIComponent`.
+
+4. **Why show "Incident has changed since this analysis" instead of re-running automatically?**
+   A re-run can cost money, and live incidents change every few seconds during an attack. Re-running
+   automatically would make one click into many paid calls. The warning tells the analyst that the analysis is
+   stale and leaves the decision to them.
+
+5. **How does the key get into the container without being in the image?**
+   `docker-compose.yml` sets `VIGIL_LLM_*` under `environment:`, interpolated from the shell or a local `.env` at
+   `docker compose up` time. They are not build args, and the Dockerfile never reads them, so `docker history`
+   and the image layers contain no key. `.env` is in `.dockerignore` as well, so it is never copied into the
+   build context.

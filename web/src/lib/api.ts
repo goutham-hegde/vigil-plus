@@ -1,5 +1,6 @@
 import type {
-  AlertDetail, AlertStatus, AlertSummary, Incident, ModelInfo, Overview, Scenario, Settings, SimulationRun,
+  AlertDetail, AlertStatus, AlertSummary, AnalysisResponse, Incident, ModelInfo, Overview, Scenario, Settings,
+  SimulationRun,
 } from './types'
 
 const BASE = import.meta.env.VITE_API_URL ?? ''
@@ -38,6 +39,9 @@ export const api = {
     request<AlertDetail>(`/api/alerts/${id}`, json('PATCH', { status, note })),
   incidents: () => request<Incident[]>('/api/incidents'),
   incident: (id: string) => request<Incident>(`/api/incidents/${id}`),
+  /** Only ever called from a click: it may spend money on an LLM call. */
+  analyseIncident: (id: string, refresh = false) =>
+    request<AnalysisResponse>(`/api/incidents/${encodeURIComponent(id)}/analysis?refresh=${refresh}`, { method: 'POST' }),
   scenarios: () => request<Scenario[]>('/api/scenarios'),
   runs: () => request<SimulationRun[]>('/api/simulations'),
   launch: (scenario: string, intensity: number) =>

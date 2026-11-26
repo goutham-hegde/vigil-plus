@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ShieldCheck, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AnalysisSection } from '../components/analysis'
 import { KillChain, MitreTag, PlaybookView, RiskRing } from '../components/security'
 import { Drawer } from '../components/shell'
 import { Button, Card, Empty, LayerTag, Mono, PageHeader, SeverityBadge, SeverityDot, Skeleton, spring, StatusPill } from '../components/ui'
@@ -188,6 +189,8 @@ function IncidentPanel({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
           </section>
         </div>
+
+        <AnalysisSection key={inc.id} incident={inc} />
 
         <section className="px-6 py-5">
           <h3 className="mb-3 text-xs font-medium text-ink-3">Coordinated response</h3>

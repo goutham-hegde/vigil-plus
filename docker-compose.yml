@@ -4,6 +4,14 @@ services:
       context: .
       args:
         TRAIN_FLAGS: ${TRAIN_FLAGS:-}
+    # LLM analyst settings, read from your shell or a local .env at `docker compose up` time.
+    # They are runtime environment only: never build args, so no key is baked into the image.
+    # With VIGIL_LLM_API_KEY unset, the analyst is disabled and returns the template result.
+    environment:
+      VIGIL_LLM_API_KEY: ${VIGIL_LLM_API_KEY:-}
+      VIGIL_LLM_MODEL: ${VIGIL_LLM_MODEL:-}
+      VIGIL_LLM_TIMEOUT: ${VIGIL_LLM_TIMEOUT:-}
+      VIGIL_LLM_MAX_PER_MINUTE: ${VIGIL_LLM_MAX_PER_MINUTE:-}
     ports:
       - "8710:8710"
     volumes:

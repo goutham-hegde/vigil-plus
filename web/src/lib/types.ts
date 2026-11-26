@@ -110,6 +110,37 @@ export interface Incident {
   deleted?: boolean
 }
 
+// Mirrors vigil/analyst/schema.py (Analysis, AnalysisResponse).
+export type AnalysisPhase = 'contain' | 'investigate' | 'remediate'
+export type FallbackReason =
+  | 'disabled' | 'timeout' | 'provider_error' | 'rate_limited' | 'invalid_json' | 'schema_error' | 'grounding_error'
+
+export interface Analysis {
+  summary: string
+  attack_path: { order: number; tactic: string; description: string; alert_ids: string[] }[]
+  findings: { claim: string; basis: 'observed' | 'inferred'; alert_ids: string[] }[]
+  next_steps: { phase: AnalysisPhase; priority: number; action: string; alert_ids: string[] }[]
+  referenced: { ips: string[]; hostnames: string[]; accounts: string[]; mitre_ids: string[] }
+  uncertainties: string[]
+}
+
+export interface AnalysisResponse {
+  incident_id: string
+  source: 'llm' | 'template'
+  fallback_reason: FallbackReason | null
+  model: string | null
+  prompt_version: string
+  snapshot_hash: string
+  generated_at: string
+  latency_ms: number
+  attempts: number
+  input_tokens: number | null
+  output_tokens: number | null
+  cached: boolean
+  omitted_alerts: number
+  analysis: Analysis
+}
+
 export interface SeriesPoint {
   t: number
   network: number
