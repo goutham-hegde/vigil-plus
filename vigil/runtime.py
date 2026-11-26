@@ -4,6 +4,7 @@ an event feed the dashboard subscribes to."""
 from __future__ import annotations
 
 import asyncio
+import copy
 import heapq
 import itertools
 import json
@@ -403,6 +404,18 @@ class Runtime:
             alerts = self.engine.alerts.alerts
             inc["alerts"] = [alerts[a].to_dict(full=False) for a in inc["alert_ids"] if a in alerts]
             return inc
+
+    def analysis_snapshot(self, incident_id: str) -> dict:
+        """The incident and its full alerts, gathered in one go under the lock and deep-copied.
+
+        The copy lets the analyst work (and wait on an LLM) without holding the engine lock.
+        Raises KeyError for an unknown or merged-away incident, like `incident()`.
+        """
+        with self._lock:
+            inc = self.engine.correlator.incidents[incident_id].to_dict()
+            alerts = self.engine.alerts.alerts
+            full = [alerts[a].to_dict(full=True) for a in inc["alert_ids"] if a in alerts]
+            return copy.deepcopy({"incident": inc, "alerts": full})
 
     def list_runs(self) -> list[dict]:
         with self._lock:

@@ -51,3 +51,40 @@ def lanl_fixture(tmp_path_factory) -> tuple[Path, dict]:
     """The generated LANL-format dataset, ingested and built once per session."""
     root = tmp_path_factory.mktemp("lanl")
     return root, build_lanl(root, write_fixture(root / "raw"))
+
+
+ANALYST_SIM_START = 1_767_605_400.0  # 2026-01-05 09:30 UTC, fixed so bundles are reproducible
+
+
+def played_runtime(detector, env, seed: int = 7, scenario: str = "intrusion_chain", minutes: int = 50):
+    """A Runtime that has played one scenario to completion, driven without the background loop."""
+    import random
+
+    from vigil.runtime import Runtime
+
+    rt = Runtime(detector, env, speed=60, sim_start=ANALYST_SIM_START)
+    rt.rng = random.Random(seed)
+    rt.reset()
+    rt.launch(scenario)
+    for _ in range(minutes * 2):  # 30 simulated seconds per step
+        rt.step(0.5)
+    return rt
+
+
+@pytest.fixture(scope="session")
+def analyst_runtime(detector, env):
+    """The full kill chain, played once per session for the analyst tests. Treat as read-only."""
+    return played_runtime(detector, env)
+
+
+@pytest.fixture(scope="session")
+def chain_incident_id(analyst_runtime) -> str:
+    incidents = analyst_runtime.engine.correlator.incidents.values()
+    return max(incidents, key=lambda i: len(i.alert_ids)).id
+
+
+@pytest.fixture(autouse=True)
+def _no_llm_credentials(monkeypatch):
+    """No test may reach a real LLM, even if the developer's shell has a key set."""
+    for name in ("VIGIL_LLM_API_KEY", "VIGIL_LLM_MODEL", "VIGIL_LLM_TIMEOUT", "VIGIL_LLM_MAX_PER_MINUTE"):
+        monkeypatch.delenv(name, raising=False)

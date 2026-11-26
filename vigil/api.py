@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .analyst.service import AnalystService
 from .features import FEATURES
 from .model import DEFAULT_MODEL_DIR, Detector
 from .runtime import SCENARIO_CATALOG, Runtime
@@ -62,11 +63,13 @@ class IngestEvent(BaseModel):
     process: str | None = None
 
 
-def create_app(runtime: Runtime | None = None, start_loop: bool = True) -> FastAPI:
+def create_app(runtime: Runtime | None = None, start_loop: bool = True,
+               analyst: AnalystService | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         rt = runtime or Runtime(Detector.load(MODEL_DIR), feedback_path=FEEDBACK)
         app.state.runtime = rt
+        app.state.analyst = analyst or AnalystService.from_env()
         app.state.metrics = _load_metrics()
         app.state.benchmarks = _load_benchmarks()
         if start_loop:
@@ -137,6 +140,18 @@ def create_app(runtime: Runtime | None = None, start_loop: bool = True) -> FastA
             return rt(request).incident(incident_id)
         except KeyError:
             raise HTTPException(404, f"Incident {incident_id} not found")
+
+    # A plain `def`, so the blocking LLM call runs in FastAPI's thread pool, not on the event loop.
+    # Provider failures are not errors here: they come back as 200 with source="template".
+    @app.post("/api/incidents/{incident_id}/analysis")
+    def analyse_incident(incident_id: str, request: Request, refresh: bool = False):
+        try:
+            snapshot = rt(request).analysis_snapshot(incident_id)  # takes and releases the engine lock
+        except KeyError:
+            raise HTTPException(404, f"Incident {incident_id} not found")
+        if not snapshot["alerts"]:
+            raise HTTPException(404, f"Incident {incident_id} has no alerts left to analyse")
+        return request.app.state.analyst.analyse(snapshot, refresh=refresh).model_dump()
 
     @app.get("/api/scenarios")
     def scenarios():

@@ -8,3 +8,4 @@ joblib==1.6.0
 duckdb==1.5.5
 pyarrow==25.0.1
 PyYAML==6.0.3
+httpx==0.28.1
