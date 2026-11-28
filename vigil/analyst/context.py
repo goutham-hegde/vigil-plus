@@ -6,6 +6,13 @@ text (`notes`) and triage state, so nothing is passed through wholesale. Every
 field in the bundle is picked by name below; a field added to `Alert.to_dict()`
 later stays out until someone adds it here on purpose.
 
+An optional size budget (`max_chars`, on the canonical JSON) trims big incidents
+to fit a provider's request limit, in a fixed order that keeps the incident's
+shape for as long as possible: first fewer evidence events and explanation items
+per alert (see TRIM_STEPS), then the lowest-severity alerts. What was cut is
+recorded in `coverage`, and the allowed identifiers are computed from what is
+left, so the model can cite only what it was actually shown.
+
 Two renames keep the bundle unambiguous: explanation `label` becomes
 `description` and evidence `status` becomes `http_status`, so neither name
 (both also used for ground truth and triage state elsewhere) appears in it.
@@ -28,6 +35,9 @@ MAX_EXPLANATION = 6
 MAX_STR = 200
 MAX_LIST = 10  # targets, ports, users, compromised users per alert
 MAX_INCIDENT_USERS = 20
+
+# Under a size budget: (evidence events, explanation items) per alert, tried in order before dropping alerts.
+TRIM_STEPS = ((MAX_EVIDENCE, MAX_EXPLANATION), (6, 6), (4, 6), (4, 4), (3, 4), (2, 3), (1, 3), (1, 2))
 
 EVIDENCE_FIELDS = (
     "ts", "layer", "kind", "src_ip", "dst_ip", "dst_port", "bytes_out", "bytes_in", "duration",
@@ -75,16 +85,27 @@ class EvidenceBundle:
     snapshot_hash: str  # SHA-256 of `text`
     omitted_alerts: int
     allowed: Allowed
+    trimmed_for_size: bool = False  # a size budget cut evidence, explanation items or alerts
 
 
-def _select(alerts: list[dict], origin_id: str | None) -> list[dict]:
-    """Up to MAX_ALERTS alerts: the origin alert, then highest severity first; output in time order.
+def _select(alerts: list[dict], origin_id: str | None, limit: int = MAX_ALERTS) -> list[dict]:
+    """Up to `limit` alerts: the origin alert, then the strongest alert of each threat not yet covered, then
+    the rest by severity; output in time order.
 
-    The origin (earliest) alert is always kept because the incident title names its host.
+    The origin (earliest) alert is always kept because the incident title names its host. One alert per threat
+    comes next so that a cut incident keeps every stage of its attack path: by severity alone, a kill chain cut
+    to 7 alerts kept 6 lateral-movement alerts and lost its beacon, scan and brute force.
     """
     rank = sorted(alerts, key=lambda a: (-SEVERITY_RANK[a["severity"]], -a["confidence"], a["first_seen"], a["id"]))
     chosen = [a for a in alerts if a["id"] == origin_id][:1]
-    chosen += [a for a in rank if a["id"] != origin_id][: MAX_ALERTS - len(chosen)]
+    covered = {a["threat"] for a in chosen}
+    for a in rank:
+        if a["threat"] not in covered:
+            chosen.append(a)
+            covered.add(a["threat"])
+    picked = {a["id"] for a in chosen}
+    chosen += [a for a in rank if a["id"] not in picked]
+    chosen = chosen[:limit]
     return sorted(chosen, key=lambda a: (a["first_seen"], a["id"]))
 
 
@@ -104,7 +125,7 @@ def _evidence(ev: dict) -> dict:
     return out
 
 
-def _alert(a: dict) -> dict:
+def _alert(a: dict, n_evidence: int = MAX_EVIDENCE, n_explanation: int = MAX_EXPLANATION) -> dict:
     return {
         "id": a["id"],
         "threat": a["threat"],
@@ -131,17 +152,40 @@ def _alert(a: dict) -> dict:
         "explanation": [
             {"feature": x["feature"], "description": _s(x["label"]), "value": _s(x["value"]),
              "weight": x["weight"], "method": x["method"]}
-            for x in a["explanation"][:MAX_EXPLANATION]
+            for x in a["explanation"][:n_explanation]
         ],
-        "evidence": [_evidence(ev) for ev in a["evidence"][-MAX_EVIDENCE:]],
+        "evidence": [_evidence(ev) for ev in a["evidence"][-n_evidence:]],
     }
 
 
-def build_bundle(snapshot: dict) -> EvidenceBundle:
+def build_bundle(snapshot: dict, max_chars: int | None = None) -> EvidenceBundle:
+    """The bundle for a snapshot. With `max_chars`, trimmed until its JSON text fits (or nothing more can go).
+
+    Without a budget the result is the same as before budgets existed, so the default limits stay the ceiling.
+    """
+    all_alerts = snapshot["alerts"]
+    n_alerts = min(MAX_ALERTS, len(all_alerts))
+    bundle = _assemble(snapshot, n_alerts, *TRIM_STEPS[0], trimmed=False)
+    if max_chars is None or len(bundle.text) <= max_chars:
+        return bundle
+    for n_ev, n_ex in TRIM_STEPS[1:]:
+        bundle = _assemble(snapshot, n_alerts, n_ev, n_ex, trimmed=True)
+        if len(bundle.text) <= max_chars:
+            return bundle
+    n_ev, n_ex = TRIM_STEPS[-1]
+    while n_alerts > 1:
+        n_alerts -= 1
+        bundle = _assemble(snapshot, n_alerts, n_ev, n_ex, trimmed=True)
+        if len(bundle.text) <= max_chars:
+            break
+    return bundle  # possibly still over budget: one alert at the smallest level is as far as trimming goes
+
+
+def _assemble(snapshot: dict, n_alerts: int, n_evidence: int, n_explanation: int, trimmed: bool) -> EvidenceBundle:
     inc = snapshot["incident"]
     all_alerts = snapshot["alerts"]
     origin = min(all_alerts, key=lambda a: (a["first_seen"], a["id"]))["id"] if all_alerts else None
-    picked = [_alert(a) for a in _select(all_alerts, origin)]
+    picked = [_alert(a, n_evidence, n_explanation) for a in _select(all_alerts, origin, n_alerts)]
     ids = [a["id"] for a in picked]
     id_set = set(ids)
 
@@ -180,10 +224,15 @@ def build_bundle(snapshot: dict) -> EvidenceBundle:
             "alerts_total": len(all_alerts),
             "alerts_included": len(picked),
             "alerts_omitted": omitted,
-            "evidence_per_alert": f"the most recent events only, at most {MAX_EVIDENCE} per alert",
+            "evidence_per_alert": f"the most recent events only, at most {n_evidence} per alert",
             "max_string_chars": MAX_STR,
         },
     }
+    if trimmed:
+        data["coverage"]["trimmed_for_size"] = (
+            f"cut to fit a size limit: at most {n_evidence} evidence events and {n_explanation} explanation items "
+            f"per alert, and {n_alerts} of {len(all_alerts)} alerts"
+        )
     text = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
     ips = {e["ip"] for e in entities}
@@ -211,5 +260,5 @@ def build_bundle(snapshot: dict) -> EvidenceBundle:
     return EvidenceBundle(
         incident_id=inc["id"], data=data, text=text,
         snapshot_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
-        omitted_alerts=omitted, allowed=allowed,
+        omitted_alerts=omitted, allowed=allowed, trimmed_for_size=trimmed,
     )

@@ -183,12 +183,15 @@ function AnalysisView({ data, changed, dimmed }: { data: AnalysisResponse; chang
         </div>
       </div>
 
-      {(a.uncertainties.length > 0 || data.omitted_alerts > 0) && (
+      {(a.uncertainties.length > 0 || data.omitted_alerts > 0 || data.trimmed_for_size) && (
         <div>
           <h4 className="mb-2 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Uncertainties</h4>
           <ul className="list-disc space-y-1 pl-4 text-[13px] text-ink-2">
             {data.omitted_alerts > 0 && (
-              <li>{data.omitted_alerts} lower-severity alert{data.omitted_alerts === 1 ? ' was' : 's were'} left out of the evidence.</li>
+              <li>{data.omitted_alerts} alert{data.omitted_alerts === 1 ? ' was' : 's were'} left out of the evidence.</li>
+            )}
+            {data.trimmed_for_size && (
+              <li>The evidence was cut to fit the model's request size limit: fewer raw events and feature explanations per alert.</li>
             )}
             {a.uncertainties.map((u, i) => <li key={i}>{u}</li>)}
           </ul>

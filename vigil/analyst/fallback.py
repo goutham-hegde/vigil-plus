@@ -61,7 +61,8 @@ def template_analysis(snapshot: dict, bundle: EvidenceBundle) -> Analysis:
         "Evidence is a sample of each alert's most recent events, not its full history.",
     ]
     if omitted:
-        uncertainties.append(f"{omitted} lower-severity alert(s) were left out of this analysis.")
+        uncertainties.append(f"{omitted} alert(s) were left out of this analysis (it keeps the origin alert and "
+                             "one per threat first, then the most severe).")
 
     return Analysis.model_validate({
         "summary": _cut(summary, SUMMARY_MAX),

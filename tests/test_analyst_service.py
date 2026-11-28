@@ -175,6 +175,19 @@ def test_rate_limit_window_counts_retries_and_slides(snap):
     assert (r.fallback_reason, r.attempts, len(client.calls)) == ("rate_limited", 1, 1)
 
 
+def test_wait_time_for_several_slots(snap):
+    client = FakeClient(lambda user: valid_reply(snap) if "IN-9" not in user else valid_reply(variant(snap, 1)))
+    svc = make(client, per_minute=3)
+    svc.analyse(snap)  # one call at t=1000
+    svc.clock.t += 10
+    svc.analyse(variant(snap, 1))  # one call at t=1010
+    svc.clock.t += 10  # t=1020: one slot free now, two once the call at 1000 expires
+    assert svc.wait_time() == 0.0
+    assert svc.wait_time(2) == pytest.approx(40.0)
+    assert svc.wait_time(3) == pytest.approx(50.0)
+    assert svc.wait_time(5) == pytest.approx(50.0)  # never more than the whole window can hold
+
+
 def test_concurrency_cap(snap):
     gate = threading.Event()
     client = FakeClient(lambda user: valid_reply(snap) if "IN-9" not in user else valid_reply(variant(snap, 1)),
@@ -234,3 +247,46 @@ def test_settings_from_env():
     with pytest.raises(ValueError):
         Settings.from_env({"VIGIL_LLM_API_KEY": "k", "VIGIL_LLM_MODEL": "m", "VIGIL_LLM_TIMEOUT": "0"})
     assert service_mod.AnalystService.from_env().enabled is False  # conftest clears the real env
+
+
+@pytest.mark.parametrize("name", ["VIGIL_LLM_TIMEOUT", "VIGIL_LLM_MAX_PER_MINUTE"])
+def test_a_bad_setting_is_named_but_its_value_is_never_shown(name):
+    # A key pasted on the wrong line of .env must not end up in a traceback.
+    secret = "gsk_not_a_real_key_0123456789"
+    with pytest.raises(ValueError) as info:
+        Settings.from_env({"VIGIL_LLM_API_KEY": "k", "VIGIL_LLM_MODEL": "m", name: secret})
+    assert name in str(info.value)
+    assert secret not in str(info.value) and info.value.__cause__ is None and info.value.__suppress_context__
+
+
+def test_bundle_budget_setting():
+    assert Settings.from_env({}).max_bundle_chars == service_mod.MAX_BUNDLE_CHARS
+    assert Settings.from_env({"VIGIL_LLM_MAX_BUNDLE_CHARS": "0"}).max_bundle_chars is None
+    assert Settings.from_env({"VIGIL_LLM_MAX_BUNDLE_CHARS": "50000"}).max_bundle_chars == 50000
+    assert Settings().max_bundle_chars is None  # constructed directly: no budget unless asked for
+    with pytest.raises(ValueError):
+        Settings.from_env({"VIGIL_LLM_MAX_BUNDLE_CHARS": "-1"})
+
+
+def test_the_service_sends_the_budgeted_bundle(snap):
+    budgeted = build_bundle(snap, 12_000)
+    client = FakeClient(template_reply_for(snap, budgeted))
+    svc = AnalystService(client, Settings("k", client.model, 30.0, 10, 12_000))
+    r = svc.analyse(snap)
+    assert (r.source, r.trimmed_for_size, r.snapshot_hash) == ("llm", True, budgeted.snapshot_hash)
+    assert r.omitted_alerts == budgeted.omitted_alerts
+    assert budgeted.text in client.calls[0][1].replace("\u003c", "<").replace("\u003e", ">")
+
+
+def test_a_longer_backoff_waits_out_a_provider_rate_limit(snap):
+    client = FakeClient(LLMError("rate_limited", retryable=True, status=429, retry_after=30.0), valid_reply(snap))
+    svc = make(client, max_backoff=60.0)
+    r = svc.analyse(snap)
+    assert (r.source, r.attempts, svc.sleeps) == ("llm", 2, [30.0])
+    r = make(FakeClient(LLMError("rate_limited", retryable=True, status=429, retry_after=30.0))).analyse(snap)
+    assert (r.source, r.fallback_reason, r.attempts) == ("template", "rate_limited", 1)  # the dashboard default
+
+
+def template_reply_for(snap, bundle):
+    from vigil.analyst.fallback import template_analysis
+    return template_analysis(snap, bundle).model_dump_json()

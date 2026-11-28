@@ -155,3 +155,58 @@ def test_injected_text_stays_inside_the_evidence_and_is_truncated(analyst_runtim
     assert not result.ok
     assert {v.kind for v in result.violations} == {"unknown_ip"}
     assert {v.where for v in result.violations} == {"summary", "next_steps[0].action", "referenced.ips[0]"}
+
+
+# ----------------------------------------------------------------------------- size budget
+def test_no_budget_means_no_trimming(analyst_runtime, chain_incident_id):
+    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
+    plain = build_bundle(snap)
+    assert not plain.trimmed_for_size and "trimmed_for_size" not in plain.data["coverage"]
+    roomy = build_bundle(snap, len(plain.text))  # a budget it already fits changes nothing
+    assert roomy.text == plain.text and not roomy.trimmed_for_size
+
+
+def test_a_budget_trims_evidence_first_and_keeps_every_stage(analyst_runtime, chain_incident_id):
+    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
+    plain = build_bundle(snap)
+    budget = 12_000
+    assert len(plain.text) > budget, "the kill chain is the case the budget exists for"
+    b = build_bundle(snap, budget)
+    assert len(b.text) <= budget and b.trimmed_for_size
+    cov = b.data["coverage"]
+    assert "cut to fit a size limit" in cov["trimmed_for_size"]
+    assert cov["alerts_omitted"] == b.omitted_alerts == len(snap["alerts"]) - len(b.data["alerts"])
+    origin = min(snap["alerts"], key=lambda a: (a["first_seen"], a["id"]))["id"]
+    kept = b.data["alerts"]
+    assert origin in {a["id"] for a in kept}
+    assert {a["threat"] for a in kept} == {a["threat"] for a in snap["alerts"]}, "one alert per stage survives"
+    assert [a["first_seen"] for a in kept] == sorted(a["first_seen"] for a in kept)
+    assert all(len(a["evidence"]) <= 1 and len(a["explanation"]) <= 2 for a in kept)
+
+
+def test_trimmed_identifiers_are_no_longer_citable(analyst_runtime, chain_incident_id):
+    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
+    b = build_bundle(snap, 12_000)
+    kept = {a["id"] for a in b.data["alerts"]}
+    assert b.allowed.alert_ids == kept
+    assert {s["alert_id"] for s in b.data["incident"]["story"]} <= kept
+    for ip in b.allowed.ips:
+        assert f'"{ip}"' in b.text, ip  # every citable IP is one the model was shown
+    dropped = [a for a in snap["alerts"] if a["id"] not in kept]
+    assert dropped and all(a["id"] not in b.text for a in dropped)
+
+
+def test_an_impossible_budget_stops_at_one_alert(analyst_runtime, chain_incident_id):
+    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
+    b = build_bundle(snap, 100)
+    assert len(b.data["alerts"]) == 1 and b.trimmed_for_size and len(b.text) > 100
+    origin = min(snap["alerts"], key=lambda a: (a["first_seen"], a["id"]))["id"]
+    assert b.data["alerts"][0]["id"] == origin
+
+
+def test_selection_covers_each_threat_before_adding_by_severity(analyst_runtime, chain_incident_id):
+    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
+    threats = {a["threat"] for a in snap["alerts"]}
+    picked = context._select(snap["alerts"], min(snap["alerts"], key=lambda a: (a["first_seen"], a["id"]))["id"],
+                             len(threats))
+    assert {a["threat"] for a in picked} == threats

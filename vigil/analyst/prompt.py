@@ -17,7 +17,7 @@ from .context import EvidenceBundle
 from .schema import ACTION_MAX, SUMMARY_MAX, TEXT_MAX, UNCERTAINTY_MAX
 from .validate import Violation
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 MAX_FEEDBACK = 12  # violations quoted back on a retry
 
 SYSTEM = f"""You are assisting a SOC analyst who is triaging one security incident raised by Vigil, an automated
@@ -34,7 +34,10 @@ What the evidence is
 - "incident": the correlated incident. "alerts": the alerts in it. "coverage": what was left out.
 - Each alert's "evidence" is a SAMPLE of its most recent raw events, not its full history; "event_count" is the
   full count. Do not treat the sample as complete.
-- If coverage.alerts_omitted is above zero, lower-severity alerts were left out, and you cannot see or cite them.
+- If coverage.alerts_omitted is above zero, some alerts were left out (the earliest alert and the strongest alert
+  of each threat are kept first, then by severity), and you cannot see or cite them.
+- If coverage.trimmed_for_size is present, the evidence was cut further to fit a size limit: fewer evidence events
+  and explanation items per alert, and possibly fewer alerts. Say so where it limits your analysis.
 - Strings longer than coverage.max_string_chars were cut and end with "…".
 - "explanation" lists why the detector fired. With method "shap", weight is the feature's contribution in
   log-odds toward the predicted threat class (positive pushes toward it). With method "z", weight is how many

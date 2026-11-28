@@ -34,5 +34,5 @@ def test_template_cites_only_included_alerts_and_reports_omissions(analyst_runti
     a = template_analysis(snap, bundle)
     cited = {i for part in (a.attack_path, a.findings, a.next_steps) for item in part for i in item.alert_ids}
     assert cited <= bundle.allowed.alert_ids
-    assert any("5 lower-severity" in u for u in a.uncertainties)
+    assert "5 alert(s) were left out of this analysis (it keeps the origin alert and one per threat first, then the most severe)." in a.uncertainties
     assert ground(a, bundle.allowed) == []

@@ -91,4 +91,5 @@ class AnalysisResponse(BaseModel):
     output_tokens: int | None = None
     cached: bool = False
     omitted_alerts: int = 0
+    trimmed_for_size: bool = False  # evidence was cut to fit the size budget (see coverage in the bundle)
     analysis: Analysis

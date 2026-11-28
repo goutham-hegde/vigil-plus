@@ -36,6 +36,11 @@ MAX_BACKOFF = 3.0  # a longer provider-requested wait is not worth holding the r
 CACHE_SIZE = 100
 MAX_CONCURRENT = 2
 RATE_WINDOW = 60.0
+# Default size budget for the evidence JSON, in characters, sized for Groq's 8K tokens-per-minute base limit on
+# openai/gpt-oss-120b. Measured in the A4 evaluation: Groq rejected (413) bundles of 11,183 and 11,190 characters as
+# "Requested 8030" and "8098" tokens, while answered calls showed ~3.2 characters per input token. 10,000 leaves a
+# margin under that threshold. Raise it on a higher plan; 0 turns trimming off (context.py's fixed limits remain).
+MAX_BUNDLE_CHARS = 10_000
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,7 @@ class Settings:
     model: str | None = None
     timeout: float = 30.0
     max_per_minute: int = 10
+    max_bundle_chars: int | None = None  # no budget unless set; from_env() applies MAX_BUNDLE_CHARS
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Settings:
@@ -52,14 +58,27 @@ class Settings:
         model = env.get("VIGIL_LLM_MODEL") or None
         if key and not model:
             raise ValueError("VIGIL_LLM_API_KEY is set but VIGIL_LLM_MODEL is not; set both, or neither")
-        timeout = float(env.get("VIGIL_LLM_TIMEOUT") or 30)
-        per_minute = int(env.get("VIGIL_LLM_MAX_PER_MINUTE") or 10)
-        if timeout <= 0 or per_minute <= 0:
-            raise ValueError("VIGIL_LLM_TIMEOUT and VIGIL_LLM_MAX_PER_MINUTE must be positive")
-        return cls(key, model, timeout, per_minute)
+        # The error never repeats the value: a key pasted on the wrong line would otherwise be printed.
+        try:
+            timeout = float(env.get("VIGIL_LLM_TIMEOUT") or 30)
+        except ValueError:
+            raise ValueError("VIGIL_LLM_TIMEOUT is not a number") from None
+        try:
+            per_minute = int(env.get("VIGIL_LLM_MAX_PER_MINUTE") or 10)
+        except ValueError:
+            raise ValueError("VIGIL_LLM_MAX_PER_MINUTE is not a whole number") from None
+        try:
+            budget = int(env.get("VIGIL_LLM_MAX_BUNDLE_CHARS") or MAX_BUNDLE_CHARS)
+        except ValueError:
+            raise ValueError("VIGIL_LLM_MAX_BUNDLE_CHARS is not a whole number") from None
+        if timeout <= 0 or per_minute <= 0 or budget < 0:
+            raise ValueError("VIGIL_LLM_TIMEOUT and VIGIL_LLM_MAX_PER_MINUTE must be positive, "
+                             "VIGIL_LLM_MAX_BUNDLE_CHARS not negative")
+        return cls(key, model, timeout, per_minute, budget or None)
 
     def __repr__(self) -> str:  # never show the key
-        return f"Settings(model={self.model!r}, enabled={bool(self.api_key)}, timeout={self.timeout})"
+        return (f"Settings(model={self.model!r}, enabled={bool(self.api_key)}, timeout={self.timeout}, "
+                f"max_bundle_chars={self.max_bundle_chars})")
 
 
 class _Limiter:
@@ -87,21 +106,24 @@ class _Limiter:
     def release(self) -> None:
         self.active -= 1
 
-    def wait_time(self) -> float:
-        """Seconds until a call would be allowed by the per-minute window (0 if now)."""
+    def wait_time(self, slots: int = 1) -> float:
+        """Seconds until the per-minute window has room for `slots` more calls (0 if now)."""
         now = self._trim()
-        if len(self.calls) < self.per_minute:
+        slots = min(slots, self.per_minute)
+        excess = len(self.calls) + slots - self.per_minute  # this many of the oldest calls must expire first
+        if excess <= 0:
             return 0.0
-        return max(0.0, self.calls[0] + RATE_WINDOW - now)
+        return max(0.0, self.calls[excess - 1] + RATE_WINDOW - now)
 
 
 class AnalystService:
     def __init__(self, client: LLMClient | None, settings: Settings | None = None, *,
                  clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-                 max_concurrent: int = MAX_CONCURRENT, cache_size: int = CACHE_SIZE):
+                 max_concurrent: int = MAX_CONCURRENT, cache_size: int = CACHE_SIZE, max_backoff: float = MAX_BACKOFF):
         self.client = client
         self.settings = settings or Settings()
         self._sleep = sleep
+        self._max_backoff = max_backoff  # the dashboard keeps MAX_BACKOFF; the evaluation waits longer
         self._mu = threading.Lock()
         self._limiter = _Limiter(self.settings.max_per_minute, max_concurrent, clock)
         self._cache: OrderedDict[tuple, AnalysisResponse] = OrderedDict()
@@ -123,15 +145,18 @@ class AnalystService:
     def model(self) -> str | None:
         return self.client.model if self.client else None
 
-    def wait_time(self) -> float:
-        """For batch callers (the evaluation) that would rather wait than be rate-limited."""
+    def wait_time(self, slots: int = 1) -> float:
+        """For batch callers (the evaluation) that would rather wait than be rate-limited.
+
+        The evaluation asks for MAX_ATTEMPTS slots, so a retry is never cut off by the window.
+        """
         with self._mu:
-            return self._limiter.wait_time()
+            return self._limiter.wait_time(slots)
 
     # ------------------------------------------------------------------ entry point
     def analyse(self, snapshot: dict, refresh: bool = False) -> AnalysisResponse:
         t0 = time.perf_counter()
-        bundle = build_bundle(snapshot)
+        bundle = self.bundle(snapshot)
         if not self.enabled:
             return self._template(snapshot, bundle, "disabled", 0, t0)
 
@@ -161,6 +186,10 @@ class AnalystService:
         finally:
             with self._mu:
                 self._inflight.pop(key, None)
+
+    def bundle(self, snapshot: dict) -> EvidenceBundle:
+        """The evidence bundle this service would send for a snapshot (under its size budget)."""
+        return build_bundle(snapshot, self.settings.max_bundle_chars)
 
     # ------------------------------------------------------------------ internals
     def _served(self, resp: AnalysisResponse, t0: float) -> AnalysisResponse:
@@ -196,7 +225,7 @@ class AnalystService:
                 reason = error.reason
                 log.warning("analyst attempt %d for %s failed: %s", attempt, bundle.incident_id, error)
                 wait = BACKOFF if error.retry_after is None else error.retry_after
-                if not error.retryable or attempt == MAX_ATTEMPTS or wait > MAX_BACKOFF:
+                if not error.retryable or attempt == MAX_ATTEMPTS or wait > self._max_backoff:
                     break
                 self._sleep(wait)
                 continue
@@ -240,6 +269,7 @@ class AnalystService:
             input_tokens=_total(tokens_in),
             output_tokens=_total(tokens_out),
             omitted_alerts=bundle.omitted_alerts,
+            trimmed_for_size=bundle.trimmed_for_size,
             analysis=analysis,
         )
 

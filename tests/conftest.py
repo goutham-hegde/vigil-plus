@@ -86,5 +86,6 @@ def chain_incident_id(analyst_runtime) -> str:
 @pytest.fixture(autouse=True)
 def _no_llm_credentials(monkeypatch):
     """No test may reach a real LLM, even if the developer's shell has a key set."""
-    for name in ("VIGIL_LLM_API_KEY", "VIGIL_LLM_MODEL", "VIGIL_LLM_TIMEOUT", "VIGIL_LLM_MAX_PER_MINUTE"):
+    for name in ("VIGIL_LLM_API_KEY", "VIGIL_LLM_MODEL", "VIGIL_LLM_TIMEOUT", "VIGIL_LLM_MAX_PER_MINUTE",
+                 "VIGIL_LLM_MAX_BUNDLE_CHARS"):
         monkeypatch.delenv(name, raising=False)

@@ -138,6 +138,7 @@ export interface AnalysisResponse {
   output_tokens: number | null
   cached: boolean
   omitted_alerts: number
+  trimmed_for_size: boolean
   analysis: Analysis
 }
 
