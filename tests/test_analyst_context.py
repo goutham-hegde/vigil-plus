@@ -158,6 +158,13 @@ def test_injected_text_stays_inside_the_evidence_and_is_truncated(analyst_runtim
 
 
 # ----------------------------------------------------------------------------- size budget
+def _budget_that_drops_alerts(snap: dict) -> int:
+    """One character under the smallest bundle that still has every alert, so trimming must drop alerts. Taken
+    from the incident itself, because its size depends on the model that built it (CI trains a --quick one)."""
+    n = min(len(snap["alerts"]), MAX_ALERTS)
+    return len(context._assemble(snap, n, *context.TRIM_STEPS[-1], True).text) - 1
+
+
 def test_no_budget_means_no_trimming(analyst_runtime, chain_incident_id):
     snap = analyst_runtime.analysis_snapshot(chain_incident_id)
     plain = build_bundle(snap)
@@ -167,9 +174,11 @@ def test_no_budget_means_no_trimming(analyst_runtime, chain_incident_id):
 
 
 def test_a_budget_trims_evidence_first_and_keeps_every_stage(analyst_runtime, chain_incident_id):
-    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
+    # Padded to MAX_ALERTS with repeated stages, as a full model's kill chain has; the --quick model's chain has one
+    # alert per stage, where dropping any alert must lose a stage.
+    snap = _inflate(analyst_runtime.analysis_snapshot(chain_incident_id), MAX_ALERTS)
     plain = build_bundle(snap)
-    budget = 12_000
+    budget = _budget_that_drops_alerts(snap)
     assert len(plain.text) > budget, "the kill chain is the case the budget exists for"
     b = build_bundle(snap, budget)
     assert len(b.text) <= budget and b.trimmed_for_size
@@ -185,8 +194,8 @@ def test_a_budget_trims_evidence_first_and_keeps_every_stage(analyst_runtime, ch
 
 
 def test_trimmed_identifiers_are_no_longer_citable(analyst_runtime, chain_incident_id):
-    snap = analyst_runtime.analysis_snapshot(chain_incident_id)
-    b = build_bundle(snap, 12_000)
+    snap = _inflate(analyst_runtime.analysis_snapshot(chain_incident_id), MAX_ALERTS)
+    b = build_bundle(snap, _budget_that_drops_alerts(snap))
     kept = {a["id"] for a in b.data["alerts"]}
     assert b.allowed.alert_ids == kept
     assert {s["alert_id"] for s in b.data["incident"]["story"]} <= kept
